@@ -157,7 +157,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final file = await ref.read(backupServiceProvider).exportBackup();
       await SharePlus.instance.share(ShareParams(
         files: [XFile(file.path)],
-        text: 'Backup Servis Kendaraan',
+        text: 'Backup JejakKM',
       ));
     } catch (e) {
       if (mounted) showSnack(context, 'Backup gagal: $e');
@@ -233,7 +233,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 10),
           const AppCard(
             child: Text(
-              'Servis Kendaraan v1.0\nData tersimpan lokal di perangkat. '
+              'JejakKM v1.0\nData tersimpan lokal di perangkat. '
               'Lakukan backup berkala agar data aman.',
               style: TextStyle(color: AppColors.textMuted),
             ),

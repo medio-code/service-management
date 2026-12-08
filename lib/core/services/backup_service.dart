@@ -44,7 +44,7 @@ class BackupService {
     final zipped = ZipEncoder().encode(archive);
     final tmp = await getTemporaryDirectory();
     final stamp = DateTime.now().toIso8601String().substring(0, 10);
-    final out = File(p.join(tmp.path, 'backup_servis_kendaraan_$stamp.zip'));
+    final out = File(p.join(tmp.path, 'backup_jejakkm_$stamp.zip'));
     return out.writeAsBytes(zipped);
   }
 

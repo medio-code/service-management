@@ -1,4 +1,4 @@
-# Servis Kendaraan
+# JejakKM
 
 Aplikasi Android (Flutter + SQLite/Drift) untuk mencatat servis, BBM, dan pengingat kendaraan. Data tersimpan lokal; backup berupa ZIP (data + foto struk).
 
