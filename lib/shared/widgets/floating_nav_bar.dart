@@ -1,11 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-// Warna nav bar dipatenkan agar tampilannya tidak berubah saat tema aplikasi
-// berganti.
-const _navSurfaceHigh = Color(0xFF1F252E);
-const _navBorder = Color(0xFF2A313B);
-const _navText = Color(0xFFF2F5F9);
-const _navAccent = Color(0xFF4A9BDC);
+import '../../core/theme/app_theme.dart';
 
 class NavItem {
   final IconData icon;
@@ -48,10 +43,10 @@ class FloatingNavBar extends StatelessWidget {
           height: 52,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: selected ? Colors.white : _navSurfaceHigh,
+            color: selected ? AppColors.accent : AppColors.surfaceHigh,
           ),
           child: Icon(items[i].icon,
-              color: selected ? _navAccent : _navText),
+              color: selected ? AppColors.onAccent : AppColors.text),
         ),
       ),
     );
@@ -70,10 +65,10 @@ class FloatingNavBar extends StatelessWidget {
             height: 72 + bottom,
             padding: EdgeInsets.fromLTRB(20, 0, 20, bottom),
             decoration: BoxDecoration(
-              color: const Color(0xFF12161C),
+              color: AppColors.surface,
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(32)),
-              border: Border.all(color: _navBorder),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -98,15 +93,16 @@ class FloatingNavBar extends StatelessWidget {
                   height: 68,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: _navAccent,
+                    color: AppColors.accent,
                     boxShadow: [
                       BoxShadow(
-                        color: _navAccent.withValues(alpha: 0.5),
+                        color: AppColors.accent.withValues(alpha: 0.25),
                         blurRadius: 22,
                       ),
                     ],
                   ),
-                  child: const Icon(Icons.add, size: 34, color: Colors.white),
+                  child: const Icon(Icons.add,
+                      size: 34, color: AppColors.onAccent),
                 ),
               ),
             ),

@@ -8,9 +8,11 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/utils/receipt_storage.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/form_fields.dart';
+import '../../../shared/widgets/wizard.dart';
 
 class AddServiceLogScreen extends ConsumerStatefulWidget {
   final Vehicle vehicle;
@@ -31,7 +33,6 @@ class AddServiceLogScreen extends ConsumerStatefulWidget {
 }
 
 class _AddServiceLogScreenState extends ConsumerState<AddServiceLogScreen> {
-  final _form = GlobalKey<FormState>();
   ServiceLog? get _ex => widget.existing;
   late final _title = TextEditingController(
     text: _ex?.title ?? widget.linkedReminder?.title,
@@ -68,8 +69,47 @@ class _AddServiceLogScreenState extends ConsumerState<AddServiceLogScreen> {
     if (x != null) setState(() => _pickedImagePath = x.path);
   }
 
+  static const _steps = [
+    (Icons.build_outlined, 'Jenis'),
+    (Icons.event_outlined, 'Waktu'),
+    (Icons.receipt_long_outlined, 'Detail'),
+    (Icons.task_alt_outlined, 'Konfirmasi'),
+  ];
+
+  static (IconData, String) _catInfo(String c) => switch (c) {
+        ServiceCategory.routineService =>
+          (Icons.build_outlined, 'Ganti oli, filter, pengecekan berkala'),
+        ServiceCategory.repair =>
+          (Icons.handyman_outlined, 'Perbaikan kerusakan'),
+        ServiceCategory.sparePart =>
+          (Icons.inventory_2_outlined, 'Beli atau ganti komponen'),
+        ServiceCategory.taxAdmin =>
+          (Icons.receipt_long_outlined, 'Pajak, STNK, asuransi'),
+        _ => (Icons.more_horiz, 'Biaya lain terkait kendaraan'),
+      };
+
+  final _stepKeys = List.generate(3, (_) => GlobalKey<FormState>());
+  int _step = 0;
+
+  void _next() {
+    // Langkah 0-2 punya form sendiri; langkah terakhir menyimpan.
+    if (_step < 3 && !_stepKeys[_step].currentState!.validate()) return;
+    if (_step == 3) {
+      _save();
+    } else {
+      setState(() => _step++);
+    }
+  }
+
+  void _back() {
+    if (_step == 0) {
+      Navigator.pop(context);
+    } else {
+      setState(() => _step--);
+    }
+  }
+
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
     setState(() => _saving = true);
     String? receipt;
     try {
@@ -122,103 +162,221 @@ class _AddServiceLogScreenState extends ConsumerState<AddServiceLogScreen> {
     }
   }
 
+  Widget _stepBody(List<Reminder> reminders) {
+    switch (_step) {
+      case 0:
+        return Form(
+          key: _stepKeys[0],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Pilih jenis servis',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 14),
+              for (final c in ServiceCategory.all) ...[
+                SelectCard(
+                  icon: _catInfo(c).$1,
+                  title: ServiceCategory.label(c),
+                  subtitle: _catInfo(c).$2,
+                  selected: _category == c,
+                  onTap: () => setState(() => _category = c),
+                ),
+                const SizedBox(height: 10),
+              ],
+              const SizedBox(height: 8),
+              AppTextField(
+                controller: _title,
+                label: 'Judul (mis. Ganti oli)',
+                required: true,
+                maxLength: 150,
+              ),
+            ],
+          ),
+        );
+      case 1:
+        return Form(
+          key: _stepKeys[1],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Kapan servisnya?',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 14),
+              DateField(
+                label: 'Tanggal servis',
+                value: _date,
+                onChanged: (d) => setState(() => _date = d),
+              ),
+              const SizedBox(height: 14),
+              AppTextField(
+                controller: _odo,
+                label: 'Odometer',
+                numeric: true,
+                suffix: 'km',
+                required: true,
+              ),
+            ],
+          ),
+        );
+      case 2:
+        return Form(
+          key: _stepKeys[2],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Detail servis',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 14),
+              AppTextField(
+                controller: _cost,
+                label: 'Total biaya',
+                numeric: true,
+                prefix: 'Rp',
+                required: true,
+              ),
+              const SizedBox(height: 14),
+              AppTextField(controller: _workshop, label: 'Nama bengkel'),
+              const SizedBox(height: 14),
+              if (_ex == null && reminders.isNotEmpty) ...[
+                DropdownButtonFormField<int?>(
+                  initialValue: _reminderId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Selesaikan pengingat (opsional)',
+                  ),
+                  items: [
+                    const DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('Tidak ada'),
+                    ),
+                    for (final r in reminders)
+                      DropdownMenuItem<int?>(value: r.id, child: Text(r.title)),
+                  ],
+                  onChanged: (v) => setState(() => _reminderId = v),
+                ),
+                const SizedBox(height: 14),
+              ],
+              AppTextField(controller: _notes, label: 'Catatan', maxLines: 3),
+              const SizedBox(height: 14),
+              _ReceiptPicker(
+                path: _pickedImagePath,
+                existingName: _removeReceipt ? null : _ex?.receiptImagePath,
+                onRemoveExisting: () => setState(() => _removeReceipt = true),
+                onCamera: () => _pickImage(ImageSource.camera),
+                onGallery: () => _pickImage(ImageSource.gallery),
+                onClear: () => setState(() => _pickedImagePath = null),
+              ),
+            ],
+          ),
+        );
+      default:
+        final linked = reminders.where((r) => r.id == _reminderId);
+        final hasReceipt = _pickedImagePath != null ||
+            (!_removeReceipt && _ex?.receiptImagePath != null);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Periksa kembali',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 14),
+            AppCard(
+              child: Column(
+                children: [
+                  SummaryRow(label: 'Kendaraan', value: widget.vehicle.name),
+                  SummaryRow(
+                      label: 'Jenis', value: ServiceCategory.label(_category)),
+                  SummaryRow(label: 'Judul', value: _title.text.trim()),
+                  SummaryRow(label: 'Tanggal', value: formatDate(_date)),
+                  SummaryRow(
+                      label: 'Odometer',
+                      value: formatKm(parseInt(_odo.text) ?? 0)),
+                  SummaryRow(
+                      label: 'Total biaya',
+                      value: formatRupiah(parseInt(_cost.text) ?? 0)),
+                  if (_workshop.text.trim().isNotEmpty)
+                    SummaryRow(label: 'Bengkel', value: _workshop.text.trim()),
+                  if (linked.isNotEmpty)
+                    SummaryRow(
+                        label: 'Pengingat selesai', value: linked.first.title),
+                  if (_notes.text.trim().isNotEmpty)
+                    SummaryRow(label: 'Catatan', value: _notes.text.trim()),
+                  SummaryRow(
+                      label: 'Foto struk', value: hasReceipt ? 'Ada' : 'Tidak ada'),
+                ],
+              ),
+            ),
+          ],
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final reminders =
         (ref.watch(remindersProvider(widget.vehicle.id)).value ?? const [])
             .where((r) => !r.isCompleted || r.id == _reminderId)
             .toList();
+    final last = _step == 3;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(_ex == null ? 'Catat Servis' : 'Ubah Servis')),
-      body: Form(
-        key: _form,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_ex == null ? 'Catat Servis' : 'Ubah Servis'),
+          leading: BackButton(onPressed: _back),
+        ),
+        body: Column(
           children: [
-            Text(
-              widget.vehicle.name,
-              style: const TextStyle(color: AppColors.textMuted),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: StepHeader(steps: _steps, current: _step),
             ),
-            const SizedBox(height: 12),
-            AppTextField(
-              controller: _title,
-              label: 'Judul (mis. Ganti oli)',
-              required: true,
-              maxLength: 150,
-            ),
-            const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              initialValue: _category,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Kategori'),
-              items: [
-                for (final c in ServiceCategory.all)
-                  DropdownMenuItem(
-                    value: c,
-                    child: Text(ServiceCategory.label(c)),
-                  ),
-              ],
-              onChanged: (v) => setState(() => _category = v!),
-            ),
-            const SizedBox(height: 14),
-            DateField(
-              label: 'Tanggal servis',
-              value: _date,
-              onChanged: (d) => setState(() => _date = d),
-            ),
-            const SizedBox(height: 14),
-            AppTextField(
-              controller: _odo,
-              label: 'Odometer',
-              numeric: true,
-              suffix: 'km',
-              required: true,
-            ),
-            const SizedBox(height: 14),
-            AppTextField(
-              controller: _cost,
-              label: 'Total biaya',
-              numeric: true,
-              prefix: 'Rp',
-              required: true,
-            ),
-            const SizedBox(height: 14),
-            AppTextField(controller: _workshop, label: 'Nama bengkel'),
-            const SizedBox(height: 14),
-            if (_ex == null && reminders.isNotEmpty) ...[
-              DropdownButtonFormField<int?>(
-                initialValue: _reminderId,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Selesaikan pengingat (opsional)',
-                ),
-                items: [
-                  const DropdownMenuItem<int?>(
-                    value: null,
-                    child: Text('Tidak ada'),
-                  ),
-                  for (final r in reminders)
-                    DropdownMenuItem<int?>(value: r.id, child: Text(r.title)),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                children: [
+                  Text(widget.vehicle.name,
+                      style: const TextStyle(color: AppColors.textMuted)),
+                  const SizedBox(height: 10),
+                  _stepBody(reminders),
                 ],
-                onChanged: (v) => setState(() => _reminderId = v),
               ),
-              const SizedBox(height: 14),
-            ],
-            AppTextField(controller: _notes, label: 'Catatan', maxLines: 3),
-            const SizedBox(height: 14),
-            _ReceiptPicker(
-              path: _pickedImagePath,
-              existingName: _removeReceipt ? null : _ex?.receiptImagePath,
-              onRemoveExisting: () => setState(() => _removeReceipt = true),
-              onCamera: () => _pickImage(ImageSource.camera),
-              onGallery: () => _pickImage(ImageSource.gallery),
-              onClear: () => setState(() => _pickedImagePath = null),
             ),
-            const SizedBox(height: 28),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Menyimpan...' : 'Simpan'),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: Row(
+                  children: [
+                    if (_step > 0) ...[
+                      Expanded(
+                        flex: 2,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(54)),
+                          onPressed: _saving ? null : _back,
+                          child: const Text('Kembali'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      flex: 3,
+                      child: FilledButton(
+                        onPressed: _saving ? null : _next,
+                        child: Text(_saving
+                            ? 'Menyimpan...'
+                            : last
+                                ? 'Simpan'
+                                : 'Lanjut'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),

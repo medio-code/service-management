@@ -7,6 +7,8 @@ import 'package:service_management/app.dart';
 import 'package:service_management/core/constants/app_constants.dart';
 import 'package:service_management/core/database/app_database.dart';
 import 'package:service_management/core/providers.dart';
+import 'package:service_management/features/maintenance/presentation/add_service_log_screen.dart';
+import 'package:service_management/core/theme/app_theme.dart';
 import 'package:service_management/core/services/notification_service.dart';
 
 class _Quiet extends NotificationService {
@@ -114,5 +116,80 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ubah BBM'), findsOneWidget);
     expect(tester.takeException(), isNull, reason: 'ubah BBM');
+  });
+
+  testWidgets('form servis bertahap: validasi, 4 langkah, tersimpan',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final container = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(db),
+      notificationServiceProvider.overrideWithValue(_Quiet()),
+    ]);
+    addTearDown(container.dispose);
+
+    late Vehicle vehicle;
+    await tester.runAsync(() async {
+      final id = await container.read(vehicleRepositoryProvider).add(
+          VehiclesCompanion.insert(name: 'Avanza', type: VehicleType.car));
+      vehicle = (await container.read(vehicleRepositoryProvider).getActive())!;
+      expect(vehicle.id, id);
+    });
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: buildAppTheme(),
+        home: AddServiceLogScreen(vehicle: vehicle),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    // Langkah 1: judul kosong -> tertahan
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih jenis servis'), findsOneWidget);
+    expect(find.textContaining('wajib diisi'), findsOneWidget);
+
+    await tester.tap(find.text('Perbaikan'));
+    await tester.enterText(find.byType(TextFormField).first, 'Ganti kampas');
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kapan servisnya?'), findsOneWidget);
+
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detail servis'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).first, '250000');
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    expect(find.text('Periksa kembali'), findsOneWidget);
+    expect(find.text('Ganti kampas'), findsOneWidget);
+    expect(find.text('Perbaikan'), findsOneWidget);
+
+    // Kembali satu langkah lalu maju lagi
+    await tester.tap(find.text('Kembali'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detail servis'), findsOneWidget);
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Simpan'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final logs = await tester.runAsync(() => db.select(db.serviceLogs).get());
+    expect(logs!.length, 1);
+    expect(logs.first.title, 'Ganti kampas');
+    expect(logs.first.category, ServiceCategory.repair);
+    expect(logs.first.totalCost, 250000);
   });
 }
