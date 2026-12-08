@@ -316,71 +316,15 @@ class _AddServiceLogScreenState extends ConsumerState<AddServiceLogScreen> {
         (ref.watch(remindersProvider(widget.vehicle.id)).value ?? const [])
             .where((r) => !r.isCompleted || r.id == _reminderId)
             .toList();
-    final last = _step == 3;
-
-    return PopScope(
-      canPop: _step == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(_ex == null ? 'Catat Servis' : 'Ubah Servis'),
-          leading: BackButton(onPressed: _back),
-        ),
-        body: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: StepHeader(steps: _steps, current: _step),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                children: [
-                  Text(widget.vehicle.name,
-                      style: const TextStyle(color: AppColors.textMuted)),
-                  const SizedBox(height: 10),
-                  _stepBody(reminders),
-                ],
-              ),
-            ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                child: Row(
-                  children: [
-                    if (_step > 0) ...[
-                      Expanded(
-                        flex: 2,
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(54)),
-                          onPressed: _saving ? null : _back,
-                          child: const Text('Kembali'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                    ],
-                    Expanded(
-                      flex: 3,
-                      child: FilledButton(
-                        onPressed: _saving ? null : _next,
-                        child: Text(_saving
-                            ? 'Menyimpan...'
-                            : last
-                                ? 'Simpan'
-                                : 'Lanjut'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return WizardScaffold(
+      title: _ex == null ? 'Catat Servis' : 'Ubah Servis',
+      subtitle: widget.vehicle.name,
+      steps: _steps,
+      current: _step,
+      saving: _saving,
+      onBack: _back,
+      onNext: _next,
+      child: _stepBody(reminders),
     );
   }
 }

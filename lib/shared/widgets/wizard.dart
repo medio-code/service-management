@@ -62,7 +62,7 @@ class StepHeader extends StatelessWidget {
           children: [
             for (var i = 0; i < steps.length; i++)
               SizedBox(
-                width: 62,
+                width: 72,
                 child: Text(
                   steps[i].$2,
                   textAlign: i == 0
@@ -186,6 +186,100 @@ class SummaryRow extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Kerangka form bertahap: AppBar, indikator langkah, isi, dan tombol
+/// Kembali / Lanjut (Simpan di langkah terakhir).
+class WizardScaffold extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final List<(IconData, String)> steps;
+  final int current;
+  final Widget child;
+  final VoidCallback onBack;
+  final VoidCallback onNext;
+  final bool saving;
+
+  const WizardScaffold({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.steps,
+    required this.current,
+    required this.child,
+    required this.onBack,
+    required this.onNext,
+    this.saving = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final last = current == steps.length - 1;
+    return PopScope(
+      canPop: current == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onBack();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(title),
+          leading: BackButton(onPressed: onBack),
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: StepHeader(steps: steps, current: current),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                children: [
+                  Text(subtitle,
+                      style: const TextStyle(color: AppColors.textMuted)),
+                  const SizedBox(height: 10),
+                  child,
+                ],
+              ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: Row(
+                  children: [
+                    if (current > 0) ...[
+                      Expanded(
+                        flex: 2,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(54)),
+                          onPressed: saving ? null : onBack,
+                          child: const Text('Kembali'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      flex: 3,
+                      child: FilledButton(
+                        onPressed: saving ? null : onNext,
+                        child: Text(saving
+                            ? 'Menyimpan...'
+                            : last
+                                ? 'Simpan'
+                                : 'Lanjut'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

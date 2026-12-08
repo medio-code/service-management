@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/form_fields.dart';
+import '../../../shared/widgets/wizard.dart';
 
 class AddReminderScreen extends ConsumerStatefulWidget {
   final Vehicle vehicle;
@@ -18,7 +18,6 @@ class AddReminderScreen extends ConsumerStatefulWidget {
 }
 
 class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
-  final _form = GlobalKey<FormState>();
   final _title = TextEditingController();
   final _intervalKm = TextEditingController();
   final _intervalDays = TextEditingController();
@@ -39,12 +38,36 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
     super.dispose();
   }
 
-  Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
-    if (!_recurring && _needsDays && _targetDate == null) {
+  static const _steps = [
+    (Icons.notifications_active_outlined, 'Jenis'),
+    (Icons.tune, 'Pemicu'),
+    (Icons.task_alt_outlined, 'Konfirmasi'),
+  ];
+  final _stepKeys = List.generate(2, (_) => GlobalKey<FormState>());
+  int _step = 0;
+
+  void _next() {
+    if (_step < 2 && !_stepKeys[_step].currentState!.validate()) return;
+    if (_step == 1 && !_recurring && _needsDays && _targetDate == null) {
       showSnack(context, 'Pilih tanggal target');
       return;
     }
+    if (_step == 2) {
+      _save();
+    } else {
+      setState(() => _step++);
+    }
+  }
+
+  void _back() {
+    if (_step == 0) {
+      Navigator.pop(context);
+    } else {
+      setState(() => _step--);
+    }
+  }
+
+  Future<void> _save() async {
     setState(() => _saving = true);
     try {
       await ref.read(reminderRepositoryProvider).create(
@@ -74,101 +97,161 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
     return n == null || n <= 0 ? 'Harus lebih dari 0' : null;
   }
 
+  String get _detail {
+    final parts = <String>[];
+    if (_recurring) {
+      if (_needsKm) parts.add('Setiap ${formatKm(parseInt(_intervalKm.text) ?? 0)}');
+      if (_needsDays) parts.add('Setiap ${parseInt(_intervalDays.text) ?? 0} hari');
+    } else {
+      if (_needsKm) {
+        parts.add('Pada ${formatKm(parseInt(_targetKm.text) ?? 0)}');
+      }
+      if (_needsDays && _targetDate != null) {
+        parts.add('Pada ${formatDate(_targetDate!)}');
+      }
+    }
+    return parts.join('\n');
+  }
+
+  Widget _stepBody() {
+    switch (_step) {
+      case 0:
+        return Form(
+          key: _stepKeys[0],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Jenis pengingat',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 14),
+              SelectCard(
+                icon: Icons.repeat,
+                title: 'Berulang',
+                subtitle:
+                    'Bergeser otomatis tiap servis ditautkan (mis. oli tiap 5.000 km)',
+                selected: _recurring,
+                onTap: () => setState(() => _recurring = true),
+              ),
+              const SizedBox(height: 10),
+              SelectCard(
+                icon: Icons.looks_one_outlined,
+                title: 'Sekali pakai',
+                subtitle: 'Satu kali pada target tertentu (mis. perpanjang STNK)',
+                selected: !_recurring,
+                onTap: () => setState(() => _recurring = false),
+              ),
+              const SizedBox(height: 18),
+              AppTextField(
+                  controller: _title,
+                  label: 'Nama pengingat (mis. Ganti oli)',
+                  required: true,
+                  maxLength: 150),
+            ],
+          ),
+        );
+      case 1:
+        return Form(
+          key: _stepKeys[1],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Dipicu oleh',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 14),
+              for (final t in TriggerType.all) ...[
+                SelectCard(
+                  icon: switch (t) {
+                    TriggerType.odometer => Icons.speed,
+                    TriggerType.date => Icons.event_outlined,
+                    _ => Icons.alt_route,
+                  },
+                  title: TriggerType.label(t),
+                  selected: _trigger == t,
+                  onTap: () => setState(() => _trigger = t),
+                ),
+                const SizedBox(height: 10),
+              ],
+              const SizedBox(height: 8),
+              if (_recurring) ...[
+                if (_needsKm) ...[
+                  AppTextField(
+                      controller: _intervalKm,
+                      label: 'Setiap berapa km',
+                      numeric: true,
+                      suffix: 'km',
+                      required: true,
+                      extraValidator: _positive),
+                  const SizedBox(height: 14),
+                ],
+                if (_needsDays)
+                  AppTextField(
+                      controller: _intervalDays,
+                      label: 'Setiap berapa hari',
+                      numeric: true,
+                      suffix: 'hari',
+                      required: true,
+                      extraValidator: _positive),
+              ] else ...[
+                if (_needsKm) ...[
+                  AppTextField(
+                      controller: _targetKm,
+                      label: 'Target odometer',
+                      numeric: true,
+                      suffix: 'km',
+                      required: true,
+                      extraValidator: _positive),
+                  const SizedBox(height: 14),
+                ],
+                if (_needsDays)
+                  DateField(
+                    label: 'Tanggal target',
+                    value: _targetDate,
+                    firstDate:
+                        DateTime.now().subtract(const Duration(days: 1)),
+                    onChanged: (d) => setState(() => _targetDate = d),
+                  ),
+              ],
+            ],
+          ),
+        );
+      default:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Periksa kembali',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 14),
+            AppCard(
+              child: Column(
+                children: [
+                  SummaryRow(label: 'Kendaraan', value: widget.vehicle.name),
+                  SummaryRow(label: 'Nama', value: _title.text.trim()),
+                  SummaryRow(
+                      label: 'Jenis',
+                      value: _recurring ? 'Berulang' : 'Sekali pakai'),
+                  SummaryRow(
+                      label: 'Pemicu', value: TriggerType.label(_trigger)),
+                  SummaryRow(label: 'Jadwal', value: _detail),
+                ],
+              ),
+            ),
+          ],
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final v = widget.vehicle;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tambah Pengingat')),
-      body: Form(
-        key: _form,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Text('${v.name} · odometer ${formatKm(v.currentOdometer)}',
-                style: const TextStyle(color: AppColors.textMuted)),
-            const SizedBox(height: 12),
-            AppTextField(
-                controller: _title,
-                label: 'Nama pengingat (mis. Ganti oli)',
-                required: true,
-                maxLength: 150),
-            const SizedBox(height: 14),
-            const Text('Jenis pengingat',
-                style: TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            PillSegments<bool>(
-              options: const [(true, 'Berulang'), (false, 'Sekali pakai')],
-              value: _recurring,
-              onChanged: (x) => setState(() => _recurring = x),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 8, left: 4),
-              child: Text(
-                _recurring
-                    ? 'Bergeser otomatis setiap servis ditautkan (mis. oli tiap 5.000 km).'
-                    : 'Satu kali saja pada target tertentu (mis. perpanjang STNK).',
-                style:
-                    const TextStyle(color: AppColors.textMuted, fontSize: 12),
-              ),
-            ),
-            const SizedBox(height: 18),
-            const Text('Dipicu oleh',
-                style: TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            PillSegments<String>(
-              options: [
-                for (final t in TriggerType.all) (t, TriggerType.label(t)),
-              ],
-              value: _trigger,
-              onChanged: (x) => setState(() => _trigger = x),
-            ),
-            const SizedBox(height: 18),
-            if (_recurring) ...[
-              if (_needsKm) ...[
-                AppTextField(
-                    controller: _intervalKm,
-                    label: 'Setiap berapa km',
-                    numeric: true,
-                    suffix: 'km',
-                    required: true,
-                    extraValidator: _positive),
-                const SizedBox(height: 14),
-              ],
-              if (_needsDays)
-                AppTextField(
-                    controller: _intervalDays,
-                    label: 'Setiap berapa hari',
-                    numeric: true,
-                    suffix: 'hari',
-                    required: true,
-                    extraValidator: _positive),
-            ] else ...[
-              if (_needsKm) ...[
-                AppTextField(
-                    controller: _targetKm,
-                    label: 'Target odometer',
-                    numeric: true,
-                    suffix: 'km',
-                    required: true,
-                    extraValidator: _positive),
-                const SizedBox(height: 14),
-              ],
-              if (_needsDays)
-                DateField(
-                  label: 'Tanggal target',
-                  value: _targetDate,
-                  firstDate: DateTime.now().subtract(const Duration(days: 1)),
-                  onChanged: (d) => setState(() => _targetDate = d),
-                ),
-            ],
-            const SizedBox(height: 28),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Menyimpan...' : 'Simpan'),
-            ),
-          ],
-        ),
-      ),
+    return WizardScaffold(
+      title: 'Tambah Pengingat',
+      subtitle: '${v.name} · odometer ${formatKm(v.currentOdometer)}',
+      steps: _steps,
+      current: _step,
+      saving: _saving,
+      onBack: _back,
+      onNext: _next,
+      child: _stepBody(),
     );
   }
 }
