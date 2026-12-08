@@ -18,8 +18,6 @@ class GarageScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Garasi')),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.accent,
-        foregroundColor: Colors.white,
         onPressed: () => Navigator.push(context,
             MaterialPageRoute(builder: (_) => const AddEditVehicleScreen())),
         icon: const Icon(Icons.add),
@@ -68,7 +66,7 @@ class _VehicleCard extends ConsumerWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: v.isActive
-              ? [AppColors.accentDeep, const Color(0xFF14202E)]
+              ? [const Color(0xFF2E2E32), const Color(0xFF151516)]
               : [AppColors.surfaceHigh, AppColors.surface],
         ),
         border: Border.all(
@@ -151,7 +149,9 @@ class _VehicleCard extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: const Text('Aktif',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
+                      style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.onAccent)),
                 )
               else
                 OutlinedButton(

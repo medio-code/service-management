@@ -8,12 +8,14 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/fuel_calculator.dart';
 import '../../../../shared/widgets/common.dart';
+import '../../../fuel/presentation/add_fuel_log_screen.dart';
 import '../../../garage/presentation/add_edit_vehicle_screen.dart';
+import '../../../maintenance/presentation/add_service_log_screen.dart';
+import '../../../reminders/presentation/add_reminder_screen.dart';
 import '../../../maintenance/presentation/history_screen.dart';
 import '../../../reminders/presentation/reminder_list_screen.dart';
 import '../../../settings/presentation/settings_screen.dart';
 import '../widgets/expense_chart_widget.dart';
-import '../widgets/odometer_card.dart';
 import '../widgets/upcoming_reminder_card.dart';
 
 String _greeting() {
@@ -55,6 +57,9 @@ class _Body extends ConsumerWidget {
   final Vehicle vehicle;
   const _Body({required this.vehicle});
 
+  void _push(BuildContext context, Widget screen) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reminders =
@@ -68,178 +73,360 @@ class _Body extends ConsumerWidget {
 
     final expenses = computeMonthlyExpenses(services, fuels);
     final thisMonth = expenses.last.total;
-    final alertCount = reminders
+    final pending = reminders.where((r) => !r.isCompleted).toList();
+    final alertCount = pending
         .where((r) =>
             reminderStatus(r, vehicle) == ReminderStatus.overdue ||
             reminderStatus(r, vehicle) == ReminderStatus.soon)
         .length;
 
-    void openReminders() => Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) => ReminderListScreen(vehicle: vehicle)));
+    // Servis berbasis km terdekat -> progres bar odometer.
+    Reminder? nextKm;
+    for (final r in pending) {
+      if (r.intervalKm == null || r.nextDueOdometer == null) continue;
+      if (nextKm == null || r.nextDueOdometer! < nextKm.nextDueOdometer!) {
+        nextKm = r;
+      }
+    }
+    double? progress;
+    String progressLabel = 'Belum ada pengingat berbasis km';
+    if (nextKm != null) {
+      final remain = nextKm.nextDueOdometer! - vehicle.currentOdometer;
+      progress = (1 - remain / nextKm.intervalKm!).clamp(0.0, 1.0);
+      progressLabel = remain <= 0
+          ? '${nextKm.title} · terlewat ${formatKm(-remain)}'
+          : '${nextKm.title} · ${formatKm(remain)} lagi';
+    }
+
+    void openReminders() =>
+        _push(context, ReminderListScreen(vehicle: vehicle));
 
     return ListView(
-      padding: EdgeInsets.zero,
+      padding: EdgeInsets.fromLTRB(
+          20, MediaQuery.paddingOf(context).top + 16, 20, 120),
       children: [
-        // Header gradien
-        Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [AppColors.accentDeep, AppColors.bg],
+        Row(
+          children: [
+            const Expanded(
+              child: Text('JEJAKKM',
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 6)),
             ),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              child: Column(
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(_greeting(),
-                                style: const TextStyle(
-                                    fontSize: 24,
-                                    color: AppColors.textMuted,
-                                    fontWeight: FontWeight.w500)),
-                            Text(vehicle.name.toUpperCase(),
-                                style: const TextStyle(
-                                    fontSize: 30,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 1)),
-                            if (vehicle.plateNumber != null)
-                              Text(vehicle.plateNumber!,
-                                  style: const TextStyle(
-                                      color: AppColors.textMuted)),
-                          ],
-                        ),
-                      ),
-                      IconSquareButton(
-                        icon: Icons.notifications_none,
-                        onTap: openReminders,
-                        badge: alertCount == 0
-                            ? null
-                            : CircleAvatar(
-                                radius: 10,
-                                backgroundColor: AppColors.danger,
-                                child: Text('$alertCount',
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700)),
-                              ),
-                      ),
-                    ],
+            IconSquareButton(
+              icon: Icons.notifications_none,
+              onTap: openReminders,
+              badge: alertCount == 0
+                  ? null
+                  : CircleAvatar(
+                      radius: 10,
+                      backgroundColor: AppColors.danger,
+                      child: Text('$alertCount',
+                          style: const TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w700)),
+                    ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Text('${_greeting()},',
+            style: const TextStyle(fontSize: 20, color: AppColors.textMuted)),
+        const SizedBox(height: 2),
+        Text(vehicle.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 18),
+        _HeroCard(vehicle: vehicle),
+        const SizedBox(height: 12),
+        AppCard(
+          onTap: () =>
+              _push(context, AddEditVehicleScreen(vehicle: vehicle)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: const [
+                  Expanded(
+                    child: Text('Odometer',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w600)),
                   ),
-                  const SizedBox(height: 8),
-                  Icon(
-                    vehicle.type == VehicleType.car
-                        ? Icons.directions_car_filled
-                        : Icons.two_wheeler,
-                    size: 120,
-                    color: Colors.white.withValues(alpha: 0.85),
+                  Icon(Icons.chevron_right, color: AppColors.textMuted),
+                ],
+              ),
+              const Text('Total jarak tempuh tercatat',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              const SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(formatNumber(vehicle.currentOdometer),
+                      style: const TextStyle(
+                          fontSize: 34, fontWeight: FontWeight.w300)),
+                  const SizedBox(width: 6),
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 7),
+                    child: Text('km',
+                        style: TextStyle(color: AppColors.textMuted)),
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
-          child: Column(
-            children: [
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: OdometerCard(
-                        vehicle: vehicle,
-                        onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                                builder: (_) => AddEditVehicleScreen(
-                                    vehicle: vehicle))),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: StatTile(
-                              icon: Icons.local_gas_station_outlined,
-                              value: avg == 0
-                                  ? '-'
-                                  : '${formatDecimal(avg)} km/L',
-                              label: 'Efisiensi BBM',
-                              onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (_) => const HistoryScreen(
-                                          initialTab: HistoryTab.fuel))),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Expanded(
-                            child: StatTile(
-                              icon: Icons.account_balance_wallet_outlined,
-                              value: formatRupiah(thisMonth),
-                              label: 'Biaya bulan ini',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               const SizedBox(height: 12),
-              UpcomingReminderCard(
-                vehicle: vehicle,
-                reminders: reminders,
-                onTap: openReminders,
-              ),
-              const SizedBox(height: 12),
-              ExpenseChartWidget(data: expenses),
-              const SizedBox(height: 12),
-              MenuRow(
-                icon: Icons.build_outlined,
-                title: 'Riwayat Servis',
-                onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const HistoryScreen())),
-              ),
-              const SizedBox(height: 10),
-              MenuRow(
-                icon: Icons.local_gas_station_outlined,
-                title: 'Riwayat BBM',
-                onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) =>
-                            const HistoryScreen(initialTab: HistoryTab.fuel))),
-              ),
-              const SizedBox(height: 10),
-              MenuRow(
-                icon: Icons.backup_outlined,
-                title: 'Backup & Restore',
-                onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const SettingsScreen())),
-              ),
+              SegmentBar(progress: progress),
+              const SizedBox(height: 8),
+              Text(progressLabel,
+                  style: const TextStyle(
+                      color: AppColors.textMuted, fontSize: 12)),
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        AppCard(
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
+          child: IntrinsicHeight(
+            child: Row(
+              children: [
+                _Stat(
+                    value: avg == 0 ? '-' : formatDecimal(avg),
+                    label: 'km/L',
+                    caption: 'Efisiensi BBM'),
+                const _VDivider(),
+                _Stat(
+                    value: formatRupiah(thisMonth),
+                    label: '',
+                    caption: 'Biaya bulan ini'),
+                const _VDivider(),
+                _Stat(
+                    value: '${pending.length}',
+                    label: '',
+                    caption: 'Pengingat aktif'),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _QuickAction(
+                icon: Icons.build_outlined,
+                label: 'Servis',
+                onTap: () =>
+                    _push(context, AddServiceLogScreen(vehicle: vehicle))),
+            _QuickAction(
+                icon: Icons.local_gas_station_outlined,
+                label: 'BBM',
+                onTap: () =>
+                    _push(context, AddFuelLogScreen(vehicle: vehicle))),
+            _QuickAction(
+                icon: Icons.notifications_active_outlined,
+                label: 'Pengingat',
+                onTap: () =>
+                    _push(context, AddReminderScreen(vehicle: vehicle))),
+            _QuickAction(
+                icon: Icons.backup_outlined,
+                label: 'Backup',
+                onTap: () => _push(context, const SettingsScreen())),
+          ],
+        ),
+        const SizedBox(height: 16),
+        UpcomingReminderCard(
+          vehicle: vehicle,
+          reminders: reminders,
+          onTap: openReminders,
+        ),
+        const SizedBox(height: 12),
+        ExpenseChartWidget(data: expenses),
+        const SizedBox(height: 12),
+        MenuRow(
+          icon: Icons.build_outlined,
+          title: 'Riwayat Servis',
+          subtitle: 'Lihat catatan servis dan struk',
+          onTap: () => _push(context, const HistoryScreen()),
+        ),
+        const SizedBox(height: 10),
+        MenuRow(
+          icon: Icons.local_gas_station_outlined,
+          title: 'Riwayat BBM',
+          subtitle: 'Pengisian dan efisiensi bahan bakar',
+          onTap: () => _push(
+              context, const HistoryScreen(initialTab: HistoryTab.fuel)),
+        ),
       ],
+    );
+  }
+}
+
+class _HeroCard extends StatelessWidget {
+  final Vehicle vehicle;
+  const _HeroCard({required this.vehicle});
+
+  @override
+  Widget build(BuildContext context) {
+    final sub = [vehicle.brandModel, vehicle.year?.toString()]
+        .whereType<String>()
+        .join(' · ');
+    return Container(
+      height: 190,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.border),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF2B2B2F), Color(0xFF111112)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -10,
+            bottom: -6,
+            child: Icon(
+              vehicle.type == VehicleType.car
+                  ? Icons.directions_car_filled
+                  : Icons.two_wheeler,
+              size: 170,
+              color: Colors.white.withValues(alpha: 0.9),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(VehicleType.label(vehicle.type).toUpperCase(),
+                    style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 12,
+                        letterSpacing: 2)),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: 190,
+                  child: Text(vehicle.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          height: 1.1)),
+                ),
+                const Spacer(),
+                if (vehicle.plateNumber != null)
+                  Text(vehicle.plateNumber!,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (sub.isNotEmpty)
+                  Text(sub,
+                      style: const TextStyle(
+                          color: AppColors.textMuted, fontSize: 12)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bar bersegmen (seperti indikator baterai pada referensi).
+class SegmentBar extends StatelessWidget {
+  final double? progress; // null = tidak ada data
+  final int segments;
+  const SegmentBar({super.key, required this.progress, this.segments = 14});
+
+  @override
+  Widget build(BuildContext context) {
+    final filled = ((progress ?? 0) * segments).round();
+    return Row(
+      children: [
+        for (var i = 0; i < segments; i++) ...[
+          if (i > 0) const SizedBox(width: 4),
+          Expanded(
+            child: Container(
+              height: 22,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(3),
+                color: i < filled
+                    ? AppColors.accent
+                    : AppColors.surfaceHigh,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  final String value;
+  final String label;
+  final String caption;
+  const _Stat(
+      {required this.value, required this.label, required this.caption});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value,
+                style:
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+          ),
+          const SizedBox(height: 4),
+          Text(label.isEmpty ? caption : '$caption · $label',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+        ],
+      ),
+    );
+  }
+}
+
+class _VDivider extends StatelessWidget {
+  const _VDivider();
+  @override
+  Widget build(BuildContext context) =>
+      Container(width: 1, color: AppColors.border);
+}
+
+class _QuickAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _QuickAction(
+      {required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Icon(icon, color: AppColors.text),
+          ),
+          const SizedBox(height: 8),
+          Text(label,
+              style:
+                  const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+        ],
+      ),
     );
   }
 }

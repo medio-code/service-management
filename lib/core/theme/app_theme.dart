@@ -1,26 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 
 class AppColors {
-  static const bg = Color(0xFF0E1116);
-  static const surface = Color(0xFF171C23);
-  static const surfaceHigh = Color(0xFF1F252E);
-  static const border = Color(0xFF2A313B);
-  static const accent = Color(0xFF4A9BDC);
-  static const accentDeep = Color(0xFF1E5F8C);
-  static const text = Color(0xFFF2F5F9);
-  static const textMuted = Color(0xFF9AA4B2);
+  // Palet monokrom gelap (pola referensi): hitam netral, kartu abu gelap,
+  // aksen putih.
+  static const bg = Color(0xFF0B0B0C);
+  static const surface = Color(0xFF151516);
+  static const surfaceHigh = Color(0xFF1F1F21);
+  static const border = Color(0xFF27272A);
+  static const accent = Color(0xFFF4F4F5);
+  static const onAccent = Color(0xFF0B0B0C);
+  static const accentDeep = Color(0xFF2A2A2D);
+  static const text = Color(0xFFF4F4F5);
+  static const textMuted = Color(0xFF9A9AA0);
   static const danger = Color(0xFFE5645F);
   static const warning = Color(0xFFE8B04B);
   static const success = Color(0xFF52C27A);
 }
 
 ThemeData buildAppTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: AppColors.accent,
-    brightness: Brightness.dark,
-  ).copyWith(
+  const scheme = ColorScheme.dark(
     primary: AppColors.accent,
+    onPrimary: AppColors.onAccent,
+    secondary: AppColors.accent,
     surface: AppColors.surface,
+    onSurface: AppColors.text,
     error: AppColors.danger,
   );
 
@@ -35,6 +38,8 @@ ThemeData buildAppTheme() {
     scaffoldBackgroundColor: AppColors.bg,
     canvasColor: AppColors.bg,
     appBarTheme: const AppBarTheme(
+      titleTextStyle: TextStyle(
+          fontSize: 18, fontWeight: FontWeight.w500, color: AppColors.text),
       backgroundColor: AppColors.bg,
       elevation: 0,
       scrolledUnderElevation: 0,
@@ -65,8 +70,20 @@ ThemeData buildAppTheme() {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.accent,
-        foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(52),
+        foregroundColor: AppColors.onAccent,
+        minimumSize: const Size.fromHeight(54),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+    ),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      backgroundColor: AppColors.accent,
+      foregroundColor: AppColors.onAccent,
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.text,
+        side: const BorderSide(color: AppColors.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
     ),

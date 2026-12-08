@@ -35,7 +35,7 @@ Future<void> showQuickAddSheet(BuildContext context, WidgetRef ref) async {
             const Text('Tambah catatan',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             Text(vehicle.name,
-                style: const TextStyle(color: Color(0xFF9AA4B2))),
+                style: const TextStyle(color: Color(0xFF9A9AA0))),
             const SizedBox(height: 16),
             MenuRow(
               icon: Icons.build_outlined,

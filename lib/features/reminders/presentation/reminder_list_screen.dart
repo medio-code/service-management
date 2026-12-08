@@ -72,8 +72,6 @@ class ReminderListScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Pengingat')),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.accent,
-        foregroundColor: Colors.white,
         onPressed: () => Navigator.push(
             context,
             MaterialPageRoute(

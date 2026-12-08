@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_theme.dart';
+
 import '../../core/utils/formatters.dart';
 
 class AppTextField extends StatelessWidget {
@@ -134,9 +136,9 @@ class PillSegments<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: const Color(0xFF12161C),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: const Color(0xFF2A313B)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
@@ -150,16 +152,14 @@ class PillSegments<T> extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: v == value
-                        ? const Color(0xFF4A9BDC)
-                        : Colors.transparent,
+                    color: v == value ? AppColors.accent : Colors.transparent,
                     borderRadius: BorderRadius.circular(26),
                   ),
                   child: Text(
                     label,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: v == value ? Colors.white : const Color(0xFF9AA4B2),
+                      color: v == value ? AppColors.onAccent : AppColors.textMuted,
                     ),
                   ),
                 ),

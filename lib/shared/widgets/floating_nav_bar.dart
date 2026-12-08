@@ -1,6 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_theme.dart';
+// Warna nav bar dipatenkan agar tampilannya tidak berubah saat tema aplikasi
+// berganti.
+const _navSurfaceHigh = Color(0xFF1F252E);
+const _navBorder = Color(0xFF2A313B);
+const _navText = Color(0xFFF2F5F9);
+const _navAccent = Color(0xFF4A9BDC);
 
 class NavItem {
   final IconData icon;
@@ -43,10 +48,10 @@ class FloatingNavBar extends StatelessWidget {
           height: 52,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: selected ? Colors.white : AppColors.surfaceHigh,
+            color: selected ? Colors.white : _navSurfaceHigh,
           ),
           child: Icon(items[i].icon,
-              color: selected ? AppColors.accent : AppColors.text),
+              color: selected ? _navAccent : _navText),
         ),
       ),
     );
@@ -68,7 +73,7 @@ class FloatingNavBar extends StatelessWidget {
               color: const Color(0xFF12161C),
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(32)),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: _navBorder),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -93,10 +98,10 @@ class FloatingNavBar extends StatelessWidget {
                   height: 68,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AppColors.accent,
+                    color: _navAccent,
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.accent.withValues(alpha: 0.5),
+                        color: _navAccent.withValues(alpha: 0.5),
                         blurRadius: 22,
                       ),
                     ],

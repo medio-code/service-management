@@ -74,9 +74,11 @@ void main() {
     }
 
     expect(tester.takeException(), isNull, reason: 'dashboard');
-    expect(find.text('AVANZA'), findsOneWidget);
+    expect(find.text('Avanza'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('Pengingat terdekat'), 300);
     expect(find.text('Pengingat terdekat'), findsOneWidget);
-    expect(find.textContaining('15,00 km/L'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('15,00'), -300);
+    expect(find.text('15,00'), findsOneWidget);
 
     // Tab Garasi, Riwayat, Pengaturan
     for (final label in ['Garasi', 'Riwayat', 'Pengaturan']) {
