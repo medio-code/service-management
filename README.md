@@ -23,16 +23,13 @@ Push ke branch `main`. Workflow `.github/workflows/build-apk.yml` menjalankan an
 - Dashboard dengan grafik pengeluaran 6 bulan.
 - Backup / restore ZIP.
 
-## Login Google & sinkronisasi Drive
+## Backup ke Google Drive
 
-Login bersifat opsional. Setelah masuk, data (ZIP: data + foto struk) disinkronkan
-ke folder tersembunyi `appDataFolder` di Google Drive akun tersebut (scope `drive.appdata`).
-Sinkronisasi menimpa berkas backup lama; pemulihan mengganti seluruh data lokal.
+Tanpa login di dalam aplikasi dan tanpa konfigurasi Google Cloud. Pengaturan → **Backup ke Google Drive**
+membuka pemilih file Android; pilih Drive dan akun Gmail yang diinginkan. **Pulihkan** memakai pemilih
+file yang sama.
 
-Konfigurasi sekali saja:
-1. Google Cloud Console: aktifkan **Google Drive API**, buat OAuth consent screen.
-2. Buat OAuth client **Android** (package `id.co.steradian.service_management` + SHA-1 keystore rilis)
-   dan OAuth client **Web application**.
-3. GitHub repo → Settings → Secrets and variables → Actions:
-   - Variable `GOOGLE_SERVER_CLIENT_ID` = Client ID tipe Web
-   - Secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` (keystore tetap agar SHA-1 tidak berubah)
+## Tanda tangan APK (opsional, disarankan)
+
+Agar APK bisa di-update tanpa uninstall, isi secret GitHub `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`,
+`KEY_ALIAS`. Tanpa secret, build memakai kunci debug (berubah tiap build).

@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'app.dart';
 import 'core/providers.dart';
 import 'core/services/notification_service.dart';
-import 'features/auth/presentation/welcome_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +22,6 @@ Future<void> main() async {
 
   runApp(UncontrolledProviderScope(
     container: container,
-    child: MyApp(showWelcome: !await hasSeenWelcome()),
+    child: const MyApp(),
   ));
 }

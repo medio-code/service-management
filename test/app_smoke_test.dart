@@ -2,7 +2,6 @@ import 'package:drift/native.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:service_management/app.dart';
 import 'package:service_management/core/constants/app_constants.dart';
@@ -113,25 +112,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ubah BBM'), findsOneWidget);
     expect(tester.takeException(), isNull, reason: 'ubah BBM');
-  });
-
-  testWidgets('halaman sambutan tampil dan "Mulai" membuka aplikasi',
-      (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final db = AppDatabase.forTesting(NativeDatabase.memory());
-    final container = ProviderContainer(overrides: [
-      databaseProvider.overrideWithValue(db),
-      notificationServiceProvider.overrideWithValue(_Quiet()),
-    ]);
-    addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-        container: container, child: const MyApp(showWelcome: true)));
-    await tester.pumpAndSettle();
-    expect(find.text('JejakKM'), findsOneWidget);
-    expect(find.text('Mulai'), findsOneWidget);
-    await tester.tap(find.text('Mulai'));
-    await tester.pumpAndSettle();
-    expect(find.text('JejakKM'), findsNothing);
-    expect(tester.takeException(), isNull);
   });
 }

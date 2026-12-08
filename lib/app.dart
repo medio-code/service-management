@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_theme.dart';
-import 'features/auth/presentation/welcome_screen.dart';
 import 'features/dashboard/presentation/screens/dashboard_screen.dart';
 import 'features/garage/presentation/garage_screen.dart';
 import 'features/maintenance/presentation/history_screen.dart';
@@ -11,8 +10,7 @@ import 'shared/widgets/floating_nav_bar.dart';
 import 'shared/widgets/quick_add_sheet.dart';
 
 class MyApp extends StatelessWidget {
-  final bool showWelcome;
-  const MyApp({super.key, this.showWelcome = false});
+  const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +19,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       themeMode: ThemeMode.dark,
-      home: showWelcome ? const WelcomeScreen() : const AppShell(),
+      home: const AppShell(),
     );
   }
 }
