@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "id.co.steradian.service_management"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
