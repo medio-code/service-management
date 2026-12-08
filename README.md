@@ -22,3 +22,17 @@ Push ke branch `main`. Workflow `.github/workflows/build-apk.yml` menjalankan an
 - Pengingat berulang (mis. oli tiap 5.000 km / 6 bulan) atau sekali pakai (mis. STNK 12 Mar 2027).
 - Dashboard dengan grafik pengeluaran 6 bulan.
 - Backup / restore ZIP.
+
+## Login Google & sinkronisasi Drive
+
+Login bersifat opsional. Setelah masuk, data (ZIP: data + foto struk) disinkronkan
+ke folder tersembunyi `appDataFolder` di Google Drive akun tersebut (scope `drive.appdata`).
+Sinkronisasi menimpa berkas backup lama; pemulihan mengganti seluruh data lokal.
+
+Konfigurasi sekali saja:
+1. Google Cloud Console: aktifkan **Google Drive API**, buat OAuth consent screen.
+2. Buat OAuth client **Android** (package `id.co.steradian.service_management` + SHA-1 keystore rilis)
+   dan OAuth client **Web application**.
+3. GitHub repo → Settings → Secrets and variables → Actions:
+   - Variable `GOOGLE_SERVER_CLIENT_ID` = Client ID tipe Web
+   - Secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` (keystore tetap agar SHA-1 tidak berubah)
