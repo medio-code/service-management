@@ -1,17 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
 class AppColors {
-  // Palet monokrom gelap (pola referensi): hitam netral, kartu abu gelap,
-  // aksen putih.
-  static const bg = Color(0xFF0B0B0C);
-  static const surface = Color(0xFF151516);
-  static const surfaceHigh = Color(0xFF1F1F21);
-  static const border = Color(0xFF27272A);
-  static const accent = Color(0xFFF4F4F5);
-  static const onAccent = Color(0xFF0B0B0C);
-  static const accentDeep = Color(0xFF2A2A2D);
-  static const text = Color(0xFFF4F4F5);
-  static const textMuted = Color(0xFF9A9AA0);
+  // Palet gelap bernuansa ungu (pola referensi Finotive).
+  static const bg = Color(0xFF0A0A0F);
+  static const surface = Color(0xFF121218);
+  static const surfaceHigh = Color(0xFF1B1B24);
+  static const border = Color(0xFF25252F);
+  static const accent = Color(0xFF7C5CFF);
+  static const accentSoft = Color(0xFFB7A5FF);
+  static const onAccent = Color(0xFFFFFFFF);
+  static const accentDeep = Color(0xFF2A1B5E);
+  static const text = Color(0xFFF4F4F8);
+  static const textMuted = Color(0xFF9A9AA8);
   static const danger = Color(0xFFE5645F);
   static const warning = Color(0xFFE8B04B);
   static const success = Color(0xFF52C27A);

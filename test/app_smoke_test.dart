@@ -79,9 +79,12 @@ void main() {
 
     expect(tester.takeException(), isNull, reason: 'dashboard');
     expect(find.text('Avanza'), findsWidgets);
-    await tester.scrollUntilVisible(find.text('Pengingat terdekat'), 300);
+    final dashScroll = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('Pengingat terdekat'), 300,
+        scrollable: dashScroll);
     expect(find.text('Pengingat terdekat'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('15,00'), -300);
+    await tester.scrollUntilVisible(find.text('15,00'), -300,
+        scrollable: dashScroll);
     expect(find.text('15,00'), findsOneWidget);
 
     // Tab Garasi, Riwayat, Pengaturan

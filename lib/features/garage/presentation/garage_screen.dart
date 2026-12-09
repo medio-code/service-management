@@ -66,7 +66,7 @@ class _VehicleCard extends ConsumerWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: v.isActive
-              ? [const Color(0xFF2E2E32), const Color(0xFF151516)]
+              ? [AppColors.accentDeep, AppColors.surface]
               : [AppColors.surfaceHigh, AppColors.surface],
         ),
         border: Border.all(

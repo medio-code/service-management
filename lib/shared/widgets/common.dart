@@ -27,6 +27,11 @@ class AppCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: AppColors.border),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF181820), AppColors.surface],
+            ),
           ),
           padding: padding,
           child: child,
@@ -66,7 +71,7 @@ class MenuRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppColors.border),
             ),
-            child: Icon(icon, color: AppColors.accent),
+            child: Icon(icon, color: AppColors.text),
           ),
           const SizedBox(width: 14),
           Expanded(
