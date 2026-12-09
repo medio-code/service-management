@@ -37,7 +37,21 @@ class SplashGate {
 class SplashScreen extends StatefulWidget {
   /// Dipanggil setelah tombol digeser sampai ujung. Default: buka aplikasi.
   final VoidCallback? onStart;
-  const SplashScreen({super.key, this.onStart});
+
+  /// true: pembukaan pertama, tampilkan tombol geser "Mulai".
+  /// false: pembukaan berikutnya, tanpa tombol; masuk otomatis beberapa detik
+  /// kemudian (seperti layar loading).
+  final bool showStart;
+
+  /// Lama layar tampil pada mode otomatis.
+  final Duration autoDuration;
+
+  const SplashScreen({
+    super.key,
+    this.onStart,
+    this.showStart = true,
+    this.autoDuration = const Duration(milliseconds: 3400),
+  });
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -45,6 +59,7 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with TickerProviderStateMixin {
+  Timer? _auto;
   late final AnimationController _intro = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2200),
@@ -66,6 +81,9 @@ class _SplashScreenState extends State<SplashScreen>
   void initState() {
     super.initState();
     _play();
+    if (!widget.showStart) {
+      _auto = Timer(widget.autoDuration, _start);
+    }
   }
 
   void _play() {
@@ -75,6 +93,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   void dispose() {
+    _auto?.cancel();
     _intro.dispose();
     _loop.dispose();
     _road.dispose();
@@ -89,8 +108,10 @@ class _SplashScreenState extends State<SplashScreen>
   );
 
   void _start() {
-    HapticFeedback.mediumImpact();
-    unawaited(SplashGate.markSeen());
+    if (widget.showStart) {
+      HapticFeedback.mediumImpact();
+      unawaited(SplashGate.markSeen());
+    }
     if (!mounted) return;
     if (widget.onStart != null) {
       widget.onStart!();
@@ -230,7 +251,9 @@ class _SplashScreenState extends State<SplashScreen>
                   ),
                   _reveal(
                     _step(0.7, 1.0),
-                    _SlideToStart(onComplete: _start, onReplay: _play),
+                    widget.showStart
+                        ? _SlideToStart(onComplete: _start, onReplay: _play)
+                        : _LoadingBar(duration: widget.autoDuration),
                     dy: 30,
                   ),
                 ],
@@ -652,6 +675,62 @@ class _SlideToStartState extends State<_SlideToStart>
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Pengganti tombol geser pada pembukaan berikutnya: bar loading tipis.
+class _LoadingBar extends StatefulWidget {
+  final Duration duration;
+  const _LoadingBar({required this.duration});
+
+  @override
+  State<_LoadingBar> createState() => _LoadingBarState();
+}
+
+class _LoadingBarState extends State<_LoadingBar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  )..forward();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 66,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnimatedBuilder(
+            animation: _c,
+            builder: (_, _) => Text(
+              'Menyiapkan JejakKM${'.' * (1 + (_c.value * 9).floor() % 3)}',
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+            ),
+          ),
+          const SizedBox(height: 10),
+          AnimatedBuilder(
+            animation: _c,
+            builder: (_, _) => ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: Curves.easeInOut.transform(_c.value),
+                minHeight: 4,
+                backgroundColor: Colors.white.withValues(alpha: 0.10),
+                valueColor: const AlwaysStoppedAnimation(Colors.white),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

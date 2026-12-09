@@ -11,9 +11,11 @@ import 'shared/widgets/floating_nav_bar.dart';
 import 'shared/widgets/quick_add_sheet.dart';
 
 class MyApp extends StatelessWidget {
-  /// Tampilkan layar pembuka (hanya saat pertama kali dibuka).
+  /// Tampilkan layar pembuka. [firstLaunch]: dengan tombol geser "Mulai";
+  /// selain itu masuk otomatis beberapa detik kemudian.
   final bool showSplash;
-  const MyApp({super.key, this.showSplash = false});
+  final bool firstLaunch;
+  const MyApp({super.key, this.showSplash = false, this.firstLaunch = false});
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +24,9 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       themeMode: ThemeMode.dark,
-      home: showSplash ? const SplashScreen() : const AppShell(),
+      home: showSplash
+          ? SplashScreen(showStart: firstLaunch)
+          : const AppShell(),
     );
   }
 }

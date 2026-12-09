@@ -12,17 +12,19 @@ Future<void> main() async {
   final notifications = NotificationService();
   await notifications.init();
 
-  final container = ProviderContainer(overrides: [
-    notificationServiceProvider.overrideWithValue(notifications),
-  ]);
+  final container = ProviderContainer(
+    overrides: [notificationServiceProvider.overrideWithValue(notifications)],
+  );
 
   // Jadwal bisa hilang (data dibersihkan, perangkat berganti): pulihkan.
   try {
     await container.read(reminderRepositoryProvider).rescheduleAll();
   } catch (_) {}
 
-  runApp(UncontrolledProviderScope(
-    container: container,
-    child: MyApp(showSplash: !await SplashGate.hasSeen()),
-  ));
+  runApp(
+    UncontrolledProviderScope(
+      container: container,
+      child: MyApp(showSplash: true, firstLaunch: !await SplashGate.hasSeen()),
+    ),
+  );
 }

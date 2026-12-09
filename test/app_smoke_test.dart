@@ -39,40 +39,52 @@ void main() {
 
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
-    final container = ProviderContainer(overrides: [
-      databaseProvider.overrideWithValue(db),
-      notificationServiceProvider.overrideWithValue(_Quiet()),
-    ]);
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        notificationServiceProvider.overrideWithValue(_Quiet()),
+      ],
+    );
     addTearDown(container.dispose);
 
     // Seed data lewat repository
     await tester.runAsync(() async {
-      final v = await container.read(vehicleRepositoryProvider).add(
-          VehiclesCompanion.insert(
-              name: 'Avanza', type: VehicleType.car));
-      await container.read(fuelRepositoryProvider).add(
-          vehicleId: v,
-          refuelDate: DateTime.now().subtract(const Duration(days: 10)),
-          odometer: 1000,
-          liters: 30,
-          pricePerLiter: 10000);
-      await container.read(fuelRepositoryProvider).add(
-          vehicleId: v,
-          refuelDate: DateTime.now(),
-          odometer: 1300,
-          liters: 20,
-          pricePerLiter: 10000);
-      await container.read(reminderRepositoryProvider).create(
-          vehicleId: v,
-          title: 'Ganti oli',
-          triggerType: TriggerType.odometer,
-          recurring: true,
-          intervalKm: 5000);
+      final v = await container
+          .read(vehicleRepositoryProvider)
+          .add(VehiclesCompanion.insert(name: 'Avanza', type: VehicleType.car));
+      await container
+          .read(fuelRepositoryProvider)
+          .add(
+            vehicleId: v,
+            refuelDate: DateTime.now().subtract(const Duration(days: 10)),
+            odometer: 1000,
+            liters: 30,
+            pricePerLiter: 10000,
+          );
+      await container
+          .read(fuelRepositoryProvider)
+          .add(
+            vehicleId: v,
+            refuelDate: DateTime.now(),
+            odometer: 1300,
+            liters: 20,
+            pricePerLiter: 10000,
+          );
+      await container
+          .read(reminderRepositoryProvider)
+          .create(
+            vehicleId: v,
+            title: 'Ganti oli',
+            triggerType: TriggerType.odometer,
+            recurring: true,
+            intervalKm: 5000,
+          );
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-        container: container, child: const MyApp()));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const MyApp()),
+    );
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
@@ -120,35 +132,41 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'ubah BBM');
   });
 
-  testWidgets('form servis bertahap: validasi, 4 langkah, tersimpan',
-      (tester) async {
+  testWidgets('form servis bertahap: validasi, 4 langkah, tersimpan', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
 
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
-    final container = ProviderContainer(overrides: [
-      databaseProvider.overrideWithValue(db),
-      notificationServiceProvider.overrideWithValue(_Quiet()),
-    ]);
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        notificationServiceProvider.overrideWithValue(_Quiet()),
+      ],
+    );
     addTearDown(container.dispose);
 
     late Vehicle vehicle;
     await tester.runAsync(() async {
-      final id = await container.read(vehicleRepositoryProvider).add(
-          VehiclesCompanion.insert(name: 'Avanza', type: VehicleType.car));
+      final id = await container
+          .read(vehicleRepositoryProvider)
+          .add(VehiclesCompanion.insert(name: 'Avanza', type: VehicleType.car));
       vehicle = (await container.read(vehicleRepositoryProvider).getActive())!;
       expect(vehicle.id, id);
     });
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: buildAppTheme(),
-        home: AddServiceLogScreen(vehicle: vehicle),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: AddServiceLogScreen(vehicle: vehicle),
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
 
     // Langkah 1: judul kosong -> tertahan
@@ -196,34 +214,43 @@ void main() {
   });
 
   Future<(ProviderContainer, AppDatabase, Vehicle)> setupForm(
-      WidgetTester tester, Widget Function(Vehicle) screen) async {
+    WidgetTester tester,
+    Widget Function(Vehicle) screen,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
-    final container = ProviderContainer(overrides: [
-      databaseProvider.overrideWithValue(db),
-      notificationServiceProvider.overrideWithValue(_Quiet()),
-    ]);
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        notificationServiceProvider.overrideWithValue(_Quiet()),
+      ],
+    );
     addTearDown(container.dispose);
     late Vehicle vehicle;
     await tester.runAsync(() async {
-      await container.read(vehicleRepositoryProvider).add(
-          VehiclesCompanion.insert(name: 'Avanza', type: VehicleType.car));
+      await container
+          .read(vehicleRepositoryProvider)
+          .add(VehiclesCompanion.insert(name: 'Avanza', type: VehicleType.car));
       vehicle = (await container.read(vehicleRepositoryProvider).getActive())!;
     });
-    await tester.pumpWidget(UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(theme: buildAppTheme(), home: screen(vehicle)),
-    ));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(theme: buildAppTheme(), home: screen(vehicle)),
+      ),
+    );
     await tester.pumpAndSettle();
     return (container, db, vehicle);
   }
 
   testWidgets('form BBM bertahap: validasi dan tersimpan', (tester) async {
-    final (_, db, _) =
-        await setupForm(tester, (v) => AddFuelLogScreen(vehicle: v));
+    final (_, db, _) = await setupForm(
+      tester,
+      (v) => AddFuelLogScreen(vehicle: v),
+    );
 
     expect(find.text('Kapan mengisi BBM?'), findsOneWidget);
     await tester.tap(find.text('Lanjut'));
@@ -254,10 +281,13 @@ void main() {
     expect(rows.first.pricePerLiter, 10000);
   });
 
-  testWidgets('form pengingat bertahap: validasi dan tersimpan',
-      (tester) async {
-    final (_, db, _) =
-        await setupForm(tester, (v) => AddReminderScreen(vehicle: v));
+  testWidgets('form pengingat bertahap: validasi dan tersimpan', (
+    tester,
+  ) async {
+    final (_, db, _) = await setupForm(
+      tester,
+      (v) => AddReminderScreen(vehicle: v),
+    );
 
     expect(find.text('Jenis pengingat'), findsOneWidget);
     await tester.tap(find.text('Lanjut'));
@@ -297,14 +327,20 @@ void main() {
     addTearDown(tester.view.reset);
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
-    final container = ProviderContainer(overrides: [
-      databaseProvider.overrideWithValue(db),
-      notificationServiceProvider.overrideWithValue(_Quiet()),
-    ]);
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        notificationServiceProvider.overrideWithValue(_Quiet()),
+      ],
+    );
     addTearDown(container.dispose);
 
-    await tester.pumpWidget(UncontrolledProviderScope(
-        container: container, child: const MyApp(showSplash: true)));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MyApp(showSplash: true, firstLaunch: true),
+      ),
+    );
     // animasi berulang -> jangan pumpAndSettle
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 250));
@@ -315,7 +351,9 @@ void main() {
 
     // geser sebagian saja -> kembali, belum mulai
     await tester.drag(
-        find.bySemanticsLabel('Geser untuk mulai'), const Offset(60, 0));
+      find.bySemanticsLabel('Geser untuk mulai'),
+      const Offset(60, 0),
+    );
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -323,11 +361,51 @@ void main() {
 
     // geser penuh
     await tester.drag(
-        find.bySemanticsLabel('Geser untuk mulai'), const Offset(900, 0));
+      find.bySemanticsLabel('Geser untuk mulai'),
+      const Offset(900, 0),
+    );
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(tester.takeException(), isNull);
     expect(find.text('Selamat datang!'), findsOneWidget);
+  });
+
+  testWidgets('splash pembukaan berikutnya: tanpa tombol, masuk otomatis', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        notificationServiceProvider.overrideWithValue(_Quiet()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MyApp(showSplash: true),
+      ),
+    );
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(find.bySemanticsLabel('Geser untuk mulai'), findsNothing);
+    expect(find.textContaining('Menyiapkan JejakKM'), findsOneWidget);
+    expect(find.text('JejakKM'), findsOneWidget);
+
+    // lewat batas waktu -> masuk ke aplikasi sendiri
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(tester.takeException(), isNull);
+    expect(find.text('Selamat datang!'), findsOneWidget);
+    expect(find.textContaining('Menyiapkan'), findsNothing);
   });
 }
