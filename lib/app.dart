@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_theme.dart';
+import 'features/splash/presentation/splash_screen.dart';
 import 'features/dashboard/presentation/screens/dashboard_screen.dart';
 import 'features/garage/presentation/garage_screen.dart';
 import 'features/maintenance/presentation/history_screen.dart';
@@ -10,7 +11,9 @@ import 'shared/widgets/floating_nav_bar.dart';
 import 'shared/widgets/quick_add_sheet.dart';
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  /// Tampilkan layar pembuka (hanya saat pertama kali dibuka).
+  final bool showSplash;
+  const MyApp({super.key, this.showSplash = false});
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +22,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       themeMode: ThemeMode.dark,
-      home: const AppShell(),
+      home: showSplash ? const SplashScreen() : const AppShell(),
     );
   }
 }

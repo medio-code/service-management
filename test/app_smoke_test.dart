@@ -290,4 +290,44 @@ void main() {
     expect(rows.first.title, 'Ganti oli');
     expect(rows.first.intervalKm, 5000);
   });
+
+  testWidgets('splash: tampil, geser tombol membuka aplikasi', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final container = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(db),
+      notificationServiceProvider.overrideWithValue(_Quiet()),
+    ]);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const MyApp(showSplash: true)));
+    // animasi berulang -> jangan pumpAndSettle
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(tester.takeException(), isNull);
+    expect(find.text('JejakKM'), findsOneWidget);
+    expect(find.text('Mulai'), findsOneWidget);
+
+    // geser sebagian saja -> kembali, belum mulai
+    await tester.drag(
+        find.bySemanticsLabel('Geser untuk mulai'), const Offset(60, 0));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('JejakKM'), findsOneWidget);
+
+    // geser penuh
+    await tester.drag(
+        find.bySemanticsLabel('Geser untuk mulai'), const Offset(900, 0));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.takeException(), isNull);
+    expect(find.text('Selamat datang!'), findsOneWidget);
+  });
 }
