@@ -268,6 +268,7 @@ class _HeroCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final vehicle = this.vehicle;
     if (vehicle == null) return _emptyHero();
+    if (vehicle.type == VehicleType.car) return _carHero(vehicle);
     final sub = [vehicle.brandModel, vehicle.year?.toString()]
         .whereType<String>()
         .join(' · ');
@@ -326,6 +327,74 @@ class _HeroCard extends StatelessWidget {
                       style: const TextStyle(
                           color: AppColors.textMuted, fontSize: 12)),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Kartu mobil: foto mobil besar di bagian bawah, teks di kiri atas.
+  Widget _carHero(Vehicle v) {
+    final sub = [v.brandModel, v.year?.toString()].whereType<String>().join(' · ');
+    final label = [
+      VehicleType.label(v.type).toUpperCase(),
+      if (v.plateNumber != null) v.plateNumber!,
+    ].join(' · ');
+    return Container(
+      height: 250,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.border),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF2B2B2F), Color(0xFF111112)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 4,
+            child: Image.asset(
+              'assets/images/hero_car.png',
+              cacheWidth: 800,
+              fit: BoxFit.fitWidth,
+              alignment: Alignment.bottomCenter,
+              semanticLabel: 'Foto mobil ${v.name}',
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 190),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: AppColors.textMuted,
+                          fontSize: 12,
+                          letterSpacing: 2)),
+                  const SizedBox(height: 6),
+                  Text(v.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 26, fontWeight: FontWeight.w800)),
+                  if (sub.isNotEmpty)
+                    Text(sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: AppColors.textMuted, fontSize: 12)),
+                ],
+              ),
             ),
           ),
         ],
