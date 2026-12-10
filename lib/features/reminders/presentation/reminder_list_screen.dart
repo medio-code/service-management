@@ -40,21 +40,25 @@ String reminderSummary(Reminder r, Vehicle v) {
   final parts = <String>[];
   if (r.nextDueOdometer != null) {
     final remain = r.nextDueOdometer! - v.currentOdometer;
-    parts.add(remain <= 0
-        ? 'lewat ${formatKm(-remain)}'
-        : 'sisa ${formatKm(remain)}');
+    parts.add(
+      remain <= 0 ? 'lewat ${formatKm(-remain)}' : 'sisa ${formatKm(remain)}',
+    );
   }
   if (r.nextDueDate != null) {
     final now = DateTime.now();
     final d = r.nextDueDate!;
-    final days = DateTime(d.year, d.month, d.day)
-        .difference(DateTime(now.year, now.month, now.day))
-        .inDays;
-    parts.add(days < 0
-        ? 'lewat $days hari'.replaceAll('-', '')
-        : days == 0
-            ? 'hari ini'
-            : '$days hari lagi');
+    final days = DateTime(
+      d.year,
+      d.month,
+      d.day,
+    ).difference(DateTime(now.year, now.month, now.day)).inDays;
+    parts.add(
+      days < 0
+          ? 'lewat sejak ${formatDate(d)}'
+          : days == 0
+          ? 'jatuh tempo hari ini'
+          : 'jatuh tempo ${formatDate(d)}',
+    );
   }
   return parts.join(' · ');
 }
@@ -73,9 +77,9 @@ class ReminderListScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Pengingat')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-                builder: (_) => AddReminderScreen(vehicle: v))),
+          context,
+          MaterialPageRoute(builder: (_) => AddReminderScreen(vehicle: v)),
+        ),
         icon: const Icon(Icons.add),
         label: const Text('Pengingat'),
       ),
@@ -119,10 +123,7 @@ class _ReminderTile extends ConsumerWidget {
     };
     final recurring = ReminderRepository.isRecurring(r);
     final rule = recurring
-        ? 'Berulang: ${[
-            if (r.intervalKm != null) 'tiap ${formatKm(r.intervalKm!)}',
-            if (r.intervalDays != null) 'tiap ${r.intervalDays} hari',
-          ].join(' / ')}'
+        ? 'Berulang: ${[if (r.intervalKm != null) 'tiap ${formatKm(r.intervalKm!)}', if (r.intervalMonths != null) 'tiap ${formatPeriod(r.intervalMonths!)}' else if (r.intervalDays != null) 'tiap ${r.intervalDays} hari'].join(' / ')}'
         : 'Sekali pakai';
     final repo = ref.read(reminderRepositoryProvider);
 
@@ -133,68 +134,83 @@ class _ReminderTile extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: Text(r.title,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700)),
+                child: Text(
+                  r.title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Text(label,
-                    style: TextStyle(
-                        color: color,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600)),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
               PopupMenuButton<String>(
                 onSelected: (a) async {
                   switch (a) {
                     case 'service':
                       Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => AddServiceLogScreen(
-                                  vehicle: vehicle, linkedReminder: r)));
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AddServiceLogScreen(
+                            vehicle: vehicle,
+                            linkedReminder: r,
+                          ),
+                        ),
+                      );
                     case 'done':
                       await repo.markDone(r.id);
                     case 'delete':
-                      final ok = await confirmDialog(context,
-                          title: 'Hapus pengingat?',
-                          message: '"${r.title}" akan dihapus.');
+                      final ok = await confirmDialog(
+                        context,
+                        title: 'Hapus pengingat?',
+                        message: '"${r.title}" akan dihapus.',
+                      );
                       if (ok) await repo.delete(r.id);
                   }
                 },
                 itemBuilder: (_) => [
                   if (!r.isCompleted) ...const [
                     PopupMenuItem(
-                        value: 'service', child: Text('Catat servis')),
-                    PopupMenuItem(
-                        value: 'done', child: Text('Tandai selesai')),
+                      value: 'service',
+                      child: Text('Catat servis'),
+                    ),
+                    PopupMenuItem(value: 'done', child: Text('Tandai selesai')),
                   ],
                   const PopupMenuItem(value: 'delete', child: Text('Hapus')),
                 ],
               ),
             ],
           ),
-          Text(rule,
-              style:
-                  const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          Text(
+            rule,
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          ),
           const SizedBox(height: 10),
           if (!r.isCompleted)
-            Text(reminderSummary(r, vehicle),
-                style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+            Text(
+              reminderSummary(r, vehicle),
+              style: TextStyle(color: color, fontWeight: FontWeight.w600),
+            ),
           if (r.nextDueOdometer != null || r.nextDueDate != null)
             Text(
-              'Target: ${[
-                if (r.nextDueOdometer != null) formatKm(r.nextDueOdometer!),
-                if (r.nextDueDate != null) formatDate(r.nextDueDate!),
-              ].join(' / ')}',
-              style:
-                  const TextStyle(color: AppColors.textMuted, fontSize: 12),
+              'Target: ${[if (r.nextDueOdometer != null) formatKm(r.nextDueOdometer!), if (r.nextDueDate != null) formatDate(r.nextDueDate!)].join(' / ')}',
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
         ],
       ),

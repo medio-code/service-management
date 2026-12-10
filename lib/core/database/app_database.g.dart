@@ -642,6 +642,17 @@ class $RemindersTable extends Reminders
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _intervalMonthsMeta = const VerificationMeta(
+    'intervalMonths',
+  );
+  @override
+  late final GeneratedColumn<int> intervalMonths = GeneratedColumn<int>(
+    'interval_months',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _lastDoneOdometerMeta = const VerificationMeta(
     'lastDoneOdometer',
   );
@@ -724,6 +735,7 @@ class $RemindersTable extends Reminders
     triggerType,
     intervalKm,
     intervalDays,
+    intervalMonths,
     lastDoneOdometer,
     lastDoneDate,
     nextDueOdometer,
@@ -785,6 +797,15 @@ class $RemindersTable extends Reminders
         intervalDays.isAcceptableOrUnknown(
           data['interval_days']!,
           _intervalDaysMeta,
+        ),
+      );
+    }
+    if (data.containsKey('interval_months')) {
+      context.handle(
+        _intervalMonthsMeta,
+        intervalMonths.isAcceptableOrUnknown(
+          data['interval_months']!,
+          _intervalMonthsMeta,
         ),
       );
     }
@@ -875,6 +896,10 @@ class $RemindersTable extends Reminders
         DriftSqlType.int,
         data['${effectivePrefix}interval_days'],
       ),
+      intervalMonths: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}interval_months'],
+      ),
       lastDoneOdometer: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}last_done_odometer'],
@@ -918,6 +943,10 @@ class Reminder extends DataClass implements Insertable<Reminder> {
   /// di next_due_*).
   final int? intervalKm;
   final int? intervalDays;
+
+  /// Periode kalender (bulan; 1 tahun = 12 bulan). Menggantikan intervalDays
+  /// untuk reminder baru; intervalDays tetap dibaca untuk data lama.
+  final int? intervalMonths;
   final int? lastDoneOdometer;
   final DateTime? lastDoneDate;
   final int? nextDueOdometer;
@@ -931,6 +960,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     required this.triggerType,
     this.intervalKm,
     this.intervalDays,
+    this.intervalMonths,
     this.lastDoneOdometer,
     this.lastDoneDate,
     this.nextDueOdometer,
@@ -950,6 +980,9 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     }
     if (!nullToAbsent || intervalDays != null) {
       map['interval_days'] = Variable<int>(intervalDays);
+    }
+    if (!nullToAbsent || intervalMonths != null) {
+      map['interval_months'] = Variable<int>(intervalMonths);
     }
     if (!nullToAbsent || lastDoneOdometer != null) {
       map['last_done_odometer'] = Variable<int>(lastDoneOdometer);
@@ -980,6 +1013,9 @@ class Reminder extends DataClass implements Insertable<Reminder> {
       intervalDays: intervalDays == null && nullToAbsent
           ? const Value.absent()
           : Value(intervalDays),
+      intervalMonths: intervalMonths == null && nullToAbsent
+          ? const Value.absent()
+          : Value(intervalMonths),
       lastDoneOdometer: lastDoneOdometer == null && nullToAbsent
           ? const Value.absent()
           : Value(lastDoneOdometer),
@@ -1009,6 +1045,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
       triggerType: serializer.fromJson<String>(json['triggerType']),
       intervalKm: serializer.fromJson<int?>(json['intervalKm']),
       intervalDays: serializer.fromJson<int?>(json['intervalDays']),
+      intervalMonths: serializer.fromJson<int?>(json['intervalMonths']),
       lastDoneOdometer: serializer.fromJson<int?>(json['lastDoneOdometer']),
       lastDoneDate: serializer.fromJson<DateTime?>(json['lastDoneDate']),
       nextDueOdometer: serializer.fromJson<int?>(json['nextDueOdometer']),
@@ -1027,6 +1064,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
       'triggerType': serializer.toJson<String>(triggerType),
       'intervalKm': serializer.toJson<int?>(intervalKm),
       'intervalDays': serializer.toJson<int?>(intervalDays),
+      'intervalMonths': serializer.toJson<int?>(intervalMonths),
       'lastDoneOdometer': serializer.toJson<int?>(lastDoneOdometer),
       'lastDoneDate': serializer.toJson<DateTime?>(lastDoneDate),
       'nextDueOdometer': serializer.toJson<int?>(nextDueOdometer),
@@ -1043,6 +1081,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     String? triggerType,
     Value<int?> intervalKm = const Value.absent(),
     Value<int?> intervalDays = const Value.absent(),
+    Value<int?> intervalMonths = const Value.absent(),
     Value<int?> lastDoneOdometer = const Value.absent(),
     Value<DateTime?> lastDoneDate = const Value.absent(),
     Value<int?> nextDueOdometer = const Value.absent(),
@@ -1056,6 +1095,9 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     triggerType: triggerType ?? this.triggerType,
     intervalKm: intervalKm.present ? intervalKm.value : this.intervalKm,
     intervalDays: intervalDays.present ? intervalDays.value : this.intervalDays,
+    intervalMonths: intervalMonths.present
+        ? intervalMonths.value
+        : this.intervalMonths,
     lastDoneOdometer: lastDoneOdometer.present
         ? lastDoneOdometer.value
         : this.lastDoneOdometer,
@@ -1081,6 +1123,9 @@ class Reminder extends DataClass implements Insertable<Reminder> {
       intervalDays: data.intervalDays.present
           ? data.intervalDays.value
           : this.intervalDays,
+      intervalMonths: data.intervalMonths.present
+          ? data.intervalMonths.value
+          : this.intervalMonths,
       lastDoneOdometer: data.lastDoneOdometer.present
           ? data.lastDoneOdometer.value
           : this.lastDoneOdometer,
@@ -1111,6 +1156,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
           ..write('triggerType: $triggerType, ')
           ..write('intervalKm: $intervalKm, ')
           ..write('intervalDays: $intervalDays, ')
+          ..write('intervalMonths: $intervalMonths, ')
           ..write('lastDoneOdometer: $lastDoneOdometer, ')
           ..write('lastDoneDate: $lastDoneDate, ')
           ..write('nextDueOdometer: $nextDueOdometer, ')
@@ -1129,6 +1175,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
     triggerType,
     intervalKm,
     intervalDays,
+    intervalMonths,
     lastDoneOdometer,
     lastDoneDate,
     nextDueOdometer,
@@ -1146,6 +1193,7 @@ class Reminder extends DataClass implements Insertable<Reminder> {
           other.triggerType == this.triggerType &&
           other.intervalKm == this.intervalKm &&
           other.intervalDays == this.intervalDays &&
+          other.intervalMonths == this.intervalMonths &&
           other.lastDoneOdometer == this.lastDoneOdometer &&
           other.lastDoneDate == this.lastDoneDate &&
           other.nextDueOdometer == this.nextDueOdometer &&
@@ -1161,6 +1209,7 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
   final Value<String> triggerType;
   final Value<int?> intervalKm;
   final Value<int?> intervalDays;
+  final Value<int?> intervalMonths;
   final Value<int?> lastDoneOdometer;
   final Value<DateTime?> lastDoneDate;
   final Value<int?> nextDueOdometer;
@@ -1174,6 +1223,7 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
     this.triggerType = const Value.absent(),
     this.intervalKm = const Value.absent(),
     this.intervalDays = const Value.absent(),
+    this.intervalMonths = const Value.absent(),
     this.lastDoneOdometer = const Value.absent(),
     this.lastDoneDate = const Value.absent(),
     this.nextDueOdometer = const Value.absent(),
@@ -1188,6 +1238,7 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
     required String triggerType,
     this.intervalKm = const Value.absent(),
     this.intervalDays = const Value.absent(),
+    this.intervalMonths = const Value.absent(),
     this.lastDoneOdometer = const Value.absent(),
     this.lastDoneDate = const Value.absent(),
     this.nextDueOdometer = const Value.absent(),
@@ -1204,6 +1255,7 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
     Expression<String>? triggerType,
     Expression<int>? intervalKm,
     Expression<int>? intervalDays,
+    Expression<int>? intervalMonths,
     Expression<int>? lastDoneOdometer,
     Expression<DateTime>? lastDoneDate,
     Expression<int>? nextDueOdometer,
@@ -1218,6 +1270,7 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
       if (triggerType != null) 'trigger_type': triggerType,
       if (intervalKm != null) 'interval_km': intervalKm,
       if (intervalDays != null) 'interval_days': intervalDays,
+      if (intervalMonths != null) 'interval_months': intervalMonths,
       if (lastDoneOdometer != null) 'last_done_odometer': lastDoneOdometer,
       if (lastDoneDate != null) 'last_done_date': lastDoneDate,
       if (nextDueOdometer != null) 'next_due_odometer': nextDueOdometer,
@@ -1234,6 +1287,7 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
     Value<String>? triggerType,
     Value<int?>? intervalKm,
     Value<int?>? intervalDays,
+    Value<int?>? intervalMonths,
     Value<int?>? lastDoneOdometer,
     Value<DateTime?>? lastDoneDate,
     Value<int?>? nextDueOdometer,
@@ -1248,6 +1302,7 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
       triggerType: triggerType ?? this.triggerType,
       intervalKm: intervalKm ?? this.intervalKm,
       intervalDays: intervalDays ?? this.intervalDays,
+      intervalMonths: intervalMonths ?? this.intervalMonths,
       lastDoneOdometer: lastDoneOdometer ?? this.lastDoneOdometer,
       lastDoneDate: lastDoneDate ?? this.lastDoneDate,
       nextDueOdometer: nextDueOdometer ?? this.nextDueOdometer,
@@ -1277,6 +1332,9 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
     }
     if (intervalDays.present) {
       map['interval_days'] = Variable<int>(intervalDays.value);
+    }
+    if (intervalMonths.present) {
+      map['interval_months'] = Variable<int>(intervalMonths.value);
     }
     if (lastDoneOdometer.present) {
       map['last_done_odometer'] = Variable<int>(lastDoneOdometer.value);
@@ -1308,6 +1366,7 @@ class RemindersCompanion extends UpdateCompanion<Reminder> {
           ..write('triggerType: $triggerType, ')
           ..write('intervalKm: $intervalKm, ')
           ..write('intervalDays: $intervalDays, ')
+          ..write('intervalMonths: $intervalMonths, ')
           ..write('lastDoneOdometer: $lastDoneOdometer, ')
           ..write('lastDoneDate: $lastDoneDate, ')
           ..write('nextDueOdometer: $nextDueOdometer, ')
@@ -3300,6 +3359,7 @@ typedef $$RemindersTableCreateCompanionBuilder = RemindersCompanion Function({
   required String triggerType,
   Value<int?> intervalKm,
   Value<int?> intervalDays,
+  Value<int?> intervalMonths,
   Value<int?> lastDoneOdometer,
   Value<DateTime?> lastDoneDate,
   Value<int?> nextDueOdometer,
@@ -3314,6 +3374,7 @@ typedef $$RemindersTableUpdateCompanionBuilder = RemindersCompanion Function({
   Value<String> triggerType,
   Value<int?> intervalKm,
   Value<int?> intervalDays,
+  Value<int?> intervalMonths,
   Value<int?> lastDoneOdometer,
   Value<DateTime?> lastDoneDate,
   Value<int?> nextDueOdometer,
@@ -3393,6 +3454,11 @@ class $$RemindersTableFilterComposer
 
   ColumnFilters<int> get intervalDays => $composableBuilder(
     column: $table.intervalDays,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get intervalMonths => $composableBuilder(
+    column: $table.intervalMonths,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3509,6 +3575,11 @@ class $$RemindersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get intervalMonths => $composableBuilder(
+    column: $table.intervalMonths,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get lastDoneOdometer => $composableBuilder(
     column: $table.lastDoneOdometer,
     builder: (column) => ColumnOrderings(column),
@@ -3590,6 +3661,11 @@ class $$RemindersTableAnnotationComposer
 
   GeneratedColumn<int> get intervalDays => $composableBuilder(
     column: $table.intervalDays,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get intervalMonths => $composableBuilder(
+    column: $table.intervalMonths,
     builder: (column) => column,
   );
 
@@ -3706,6 +3782,7 @@ class $$RemindersTableTableManager
                 Value<String> triggerType = const Value.absent(),
                 Value<int?> intervalKm = const Value.absent(),
                 Value<int?> intervalDays = const Value.absent(),
+                Value<int?> intervalMonths = const Value.absent(),
                 Value<int?> lastDoneOdometer = const Value.absent(),
                 Value<DateTime?> lastDoneDate = const Value.absent(),
                 Value<int?> nextDueOdometer = const Value.absent(),
@@ -3719,6 +3796,7 @@ class $$RemindersTableTableManager
                 triggerType: triggerType,
                 intervalKm: intervalKm,
                 intervalDays: intervalDays,
+                intervalMonths: intervalMonths,
                 lastDoneOdometer: lastDoneOdometer,
                 lastDoneDate: lastDoneDate,
                 nextDueOdometer: nextDueOdometer,
@@ -3734,6 +3812,7 @@ class $$RemindersTableTableManager
                 required String triggerType,
                 Value<int?> intervalKm = const Value.absent(),
                 Value<int?> intervalDays = const Value.absent(),
+                Value<int?> intervalMonths = const Value.absent(),
                 Value<int?> lastDoneOdometer = const Value.absent(),
                 Value<DateTime?> lastDoneDate = const Value.absent(),
                 Value<int?> nextDueOdometer = const Value.absent(),
@@ -3747,6 +3826,7 @@ class $$RemindersTableTableManager
                 triggerType: triggerType,
                 intervalKm: intervalKm,
                 intervalDays: intervalDays,
+                intervalMonths: intervalMonths,
                 lastDoneOdometer: lastDoneOdometer,
                 lastDoneDate: lastDoneDate,
                 nextDueOdometer: nextDueOdometer,

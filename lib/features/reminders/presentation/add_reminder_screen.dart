@@ -8,6 +8,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/form_fields.dart';
 import '../../../shared/widgets/wizard.dart';
+import '../data/reminder_repository.dart';
 
 class AddReminderScreen extends ConsumerStatefulWidget {
   final Vehicle vehicle;
@@ -20,11 +21,16 @@ class AddReminderScreen extends ConsumerStatefulWidget {
 class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
   final _title = TextEditingController();
   final _intervalKm = TextEditingController();
-  final _intervalDays = TextEditingController();
+  final _period = TextEditingController();
   final _targetKm = TextEditingController();
   bool _recurring = true;
   String _trigger = TriggerType.odometer;
   DateTime? _targetDate;
+  bool _periodInYears = false;
+  DateTime _startDate = DateTime.now();
+
+  int get _periodMonths =>
+      (parseInt(_period.text) ?? 0) * (_periodInYears ? 12 : 1);
   bool _saving = false;
 
   bool get _needsKm => _trigger != TriggerType.date;
@@ -32,7 +38,7 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _intervalKm, _intervalDays, _targetKm]) {
+    for (final c in [_title, _intervalKm, _period, _targetKm]) {
       c.dispose();
     }
     super.dispose();
@@ -70,13 +76,16 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await ref.read(reminderRepositoryProvider).create(
+      await ref
+          .read(reminderRepositoryProvider)
+          .create(
             vehicleId: widget.vehicle.id,
             title: _title.text.trim(),
             triggerType: _trigger,
             recurring: _recurring,
             intervalKm: parseInt(_intervalKm.text),
-            intervalDays: parseInt(_intervalDays.text),
+            intervalMonths: _recurring && _needsDays ? _periodMonths : null,
+            lastDoneDate: _recurring && _needsDays ? _startDate : null,
             targetOdometer: parseInt(_targetKm.text),
             targetDate: _targetDate,
           );
@@ -100,8 +109,15 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
   String get _detail {
     final parts = <String>[];
     if (_recurring) {
-      if (_needsKm) parts.add('Setiap ${formatKm(parseInt(_intervalKm.text) ?? 0)}');
-      if (_needsDays) parts.add('Setiap ${parseInt(_intervalDays.text) ?? 0} hari');
+      if (_needsKm) {
+        parts.add('Setiap ${formatKm(parseInt(_intervalKm.text) ?? 0)}');
+      }
+      if (_needsDays) {
+        parts.add('Setiap ${formatPeriod(_periodMonths)}');
+        parts.add(
+          'Berikutnya ${formatDate(ReminderRepository.addMonths(_startDate, _periodMonths))}',
+        );
+      }
     } else {
       if (_needsKm) {
         parts.add('Pada ${formatKm(parseInt(_targetKm.text) ?? 0)}');
@@ -121,14 +137,15 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Jenis pengingat',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              const Text(
+                'Jenis pengingat',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 14),
               SelectCard(
                 icon: Icons.repeat,
                 title: 'Berulang',
-                subtitle:
-                    'Bergeser otomatis tiap servis ditautkan (mis. oli tiap 5.000 km)',
+                subtitle: 'Bergeser otomatis tiap servis ditautkan (mis. oli tiap 5.000 km)',
                 selected: _recurring,
                 onTap: () => setState(() => _recurring = true),
               ),
@@ -136,16 +153,18 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
               SelectCard(
                 icon: Icons.looks_one_outlined,
                 title: 'Sekali pakai',
-                subtitle: 'Satu kali pada target tertentu (mis. perpanjang STNK)',
+                subtitle:
+                    'Satu kali pada target tertentu (mis. perpanjang STNK)',
                 selected: !_recurring,
                 onTap: () => setState(() => _recurring = false),
               ),
               const SizedBox(height: 18),
               AppTextField(
-                  controller: _title,
-                  label: 'Nama pengingat (mis. Ganti oli)',
-                  required: true,
-                  maxLength: 150),
+                controller: _title,
+                label: 'Nama pengingat (mis. Ganti oli)',
+                required: true,
+                maxLength: 150,
+              ),
             ],
           ),
         );
@@ -155,8 +174,10 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Dipicu oleh',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              const Text(
+                'Dipicu oleh',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 14),
               for (final t in TriggerType.all) ...[
                 SelectCard(
@@ -175,39 +196,62 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
               if (_recurring) ...[
                 if (_needsKm) ...[
                   AppTextField(
-                      controller: _intervalKm,
-                      label: 'Setiap berapa km',
-                      numeric: true,
-                      suffix: 'km',
-                      required: true,
-                      extraValidator: _positive),
+                    controller: _intervalKm,
+                    label: 'Setiap berapa km',
+                    numeric: true,
+                    suffix: 'km',
+                    required: true,
+                    extraValidator: _positive,
+                  ),
                   const SizedBox(height: 14),
                 ],
-                if (_needsDays)
+                if (_needsDays) ...[
+                  const Text(
+                    'Periode pengulangan',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  PillSegments<bool>(
+                    options: const [(false, 'Bulan'), (true, 'Tahun')],
+                    value: _periodInYears,
+                    onChanged: (v) => setState(() => _periodInYears = v),
+                  ),
+                  const SizedBox(height: 12),
                   AppTextField(
-                      controller: _intervalDays,
-                      label: 'Setiap berapa hari',
-                      numeric: true,
-                      suffix: 'hari',
-                      required: true,
-                      extraValidator: _positive),
+                    controller: _period,
+                    label: _periodInYears
+                        ? 'Setiap berapa tahun'
+                        : 'Setiap berapa bulan',
+                    numeric: true,
+                    suffix: _periodInYears ? 'tahun' : 'bulan',
+                    required: true,
+                    extraValidator: _positive,
+                  ),
+                  const SizedBox(height: 14),
+                  DateField(
+                    label: 'Terakhir dilakukan (tanggal)',
+                    value: _startDate,
+                    lastDate: DateTime.now(),
+                    onChanged: (d) => setState(() => _startDate = d),
+                  ),
+                ],
               ] else ...[
                 if (_needsKm) ...[
                   AppTextField(
-                      controller: _targetKm,
-                      label: 'Target odometer',
-                      numeric: true,
-                      suffix: 'km',
-                      required: true,
-                      extraValidator: _positive),
+                    controller: _targetKm,
+                    label: 'Target odometer',
+                    numeric: true,
+                    suffix: 'km',
+                    required: true,
+                    extraValidator: _positive,
+                  ),
                   const SizedBox(height: 14),
                 ],
                 if (_needsDays)
                   DateField(
                     label: 'Tanggal target',
                     value: _targetDate,
-                    firstDate:
-                        DateTime.now().subtract(const Duration(days: 1)),
+                    firstDate: DateTime.now().subtract(const Duration(days: 1)),
                     onChanged: (d) => setState(() => _targetDate = d),
                   ),
               ],
@@ -218,8 +262,10 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Periksa kembali',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+            const Text(
+              'Periksa kembali',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 14),
             AppCard(
               child: Column(
@@ -227,10 +273,13 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
                   SummaryRow(label: 'Kendaraan', value: widget.vehicle.name),
                   SummaryRow(label: 'Nama', value: _title.text.trim()),
                   SummaryRow(
-                      label: 'Jenis',
-                      value: _recurring ? 'Berulang' : 'Sekali pakai'),
+                    label: 'Jenis',
+                    value: _recurring ? 'Berulang' : 'Sekali pakai',
+                  ),
                   SummaryRow(
-                      label: 'Pemicu', value: TriggerType.label(_trigger)),
+                    label: 'Pemicu',
+                    value: TriggerType.label(_trigger),
+                  ),
                   SummaryRow(label: 'Jadwal', value: _detail),
                 ],
               ),

@@ -29,41 +29,58 @@ class ReminderRepository {
 
   ReminderRepository(this._db, this._notifications);
 
-  Stream<List<Reminder>> watchByVehicle(int vehicleId) => (_db
-          .select(_db.reminders)
-        ..where((t) => t.vehicleId.equals(vehicleId))
-        ..orderBy([
-          (t) => OrderingTerm.asc(t.isCompleted),
-          (t) => OrderingTerm.asc(t.nextDueDate),
-          (t) => OrderingTerm.asc(t.nextDueOdometer),
-        ]))
-      .watch();
+  Stream<List<Reminder>> watchByVehicle(int vehicleId) =>
+      (_db.select(_db.reminders)
+            ..where((t) => t.vehicleId.equals(vehicleId))
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.isCompleted),
+              (t) => OrderingTerm.asc(t.nextDueDate),
+              (t) => OrderingTerm.asc(t.nextDueOdometer),
+            ]))
+          .watch();
 
   /// Reminder aktif terdekat (untuk dashboard).
-  Stream<List<Reminder>> watchPending(int vehicleId) => (_db
-          .select(_db.reminders)
-        ..where((t) =>
-            t.vehicleId.equals(vehicleId) & t.isCompleted.equals(false)))
-      .watch();
+  Stream<List<Reminder>> watchPending(int vehicleId) =>
+      (_db.select(_db.reminders)..where(
+            (t) => t.vehicleId.equals(vehicleId) & t.isCompleted.equals(false),
+          ))
+          .watch();
 
   static bool isRecurring(Reminder r) =>
-      r.intervalKm != null || r.intervalDays != null;
+      r.intervalKm != null ||
+      r.intervalDays != null ||
+      r.intervalMonths != null;
+
+  /// Tambah [months] bulan kalender; tanggal dijepit ke akhir bulan
+  /// (31 Jan + 1 bulan = 28/29 Feb).
+  static DateTime addMonths(DateTime d, int months) {
+    final total = d.year * 12 + (d.month - 1) + months;
+    final y = total ~/ 12;
+    final m = total % 12 + 1;
+    final last = DateTime(y, m + 1, 0).day;
+    return DateTime(y, m, d.day > last ? last : d.day);
+  }
 
   /// Menghitung jatuh tempo berikutnya untuk reminder BERULANG.
   static ({int? odometer, DateTime? date}) computeNext({
     required String triggerType,
     required int? intervalKm,
     required int? intervalDays,
+    int? intervalMonths,
     required int baseOdometer,
     required DateTime baseDate,
   }) {
-    final useKm = triggerType == TriggerType.odometer ||
-        triggerType == TriggerType.both;
+    final useKm =
+        triggerType == TriggerType.odometer || triggerType == TriggerType.both;
     final useDays =
         triggerType == TriggerType.date || triggerType == TriggerType.both;
     return (
       odometer: useKm && intervalKm != null ? baseOdometer + intervalKm : null,
-      date: useDays && intervalDays != null
+      date: !useDays
+          ? null
+          : intervalMonths != null
+          ? addMonths(baseDate, intervalMonths)
+          : intervalDays != null
           ? baseDate.add(Duration(days: intervalDays))
           : null,
     );
@@ -82,6 +99,7 @@ class ReminderRepository {
     required bool recurring,
     int? intervalKm,
     int? intervalDays,
+    int? intervalMonths,
     int? lastDoneOdometer,
     DateTime? lastDoneDate,
     int? targetOdometer,
@@ -90,9 +108,9 @@ class ReminderRepository {
     final needsKm = triggerType != TriggerType.date;
     final needsDays = triggerType != TriggerType.odometer;
 
-    final vehicle = await (_db.select(_db.vehicles)
-          ..where((t) => t.id.equals(vehicleId)))
-        .getSingle();
+    final vehicle = await (_db.select(
+      _db.vehicles,
+    )..where((t) => t.id.equals(vehicleId))).getSingle();
 
     int? nextOdo;
     DateTime? nextDate;
@@ -101,13 +119,17 @@ class ReminderRepository {
       if (needsKm && (intervalKm == null || intervalKm <= 0)) {
         throw ArgumentError('Interval KM wajib diisi (> 0).');
       }
-      if (needsDays && (intervalDays == null || intervalDays <= 0)) {
-        throw ArgumentError('Interval hari wajib diisi (> 0).');
+      final hasPeriod =
+          (intervalMonths != null && intervalMonths > 0) ||
+          (intervalDays != null && intervalDays > 0);
+      if (needsDays && !hasPeriod) {
+        throw ArgumentError('Periode (bulan/tahun) wajib diisi (> 0).');
       }
       final next = computeNext(
         triggerType: triggerType,
         intervalKm: intervalKm,
         intervalDays: intervalDays,
+        intervalMonths: intervalMonths,
         baseOdometer: lastDoneOdometer ?? vehicle.currentOdometer,
         baseDate: lastDoneDate ?? DateTime.now(),
       );
@@ -124,13 +146,16 @@ class ReminderRepository {
       nextDate = needsDays ? targetDate : null;
     }
 
-    final id = await _db.into(_db.reminders).insert(
+    final id = await _db
+        .into(_db.reminders)
+        .insert(
           RemindersCompanion.insert(
             vehicleId: vehicleId,
             title: title,
             triggerType: triggerType,
             intervalKm: Value(recurring ? intervalKm : null),
             intervalDays: Value(recurring ? intervalDays : null),
+            intervalMonths: Value(recurring ? intervalMonths : null),
             lastDoneOdometer: Value(lastDoneOdometer),
             lastDoneDate: Value(lastDoneDate),
             nextDueOdometer: Value(nextOdo),
@@ -164,24 +189,27 @@ class ReminderRepository {
   /// Menandai selesai tanpa mencatat servis (mis. reminder sekali pakai).
   /// Reminder berulang tetap bergeser dari odometer/tanggal saat ini.
   Future<void> markDone(int reminderId) async {
-    final reminder = await (_db.select(_db.reminders)
-          ..where((t) => t.id.equals(reminderId)))
-        .getSingle();
-    final vehicle = await (_db.select(_db.vehicles)
-          ..where((t) => t.id.equals(reminder.vehicleId)))
-        .getSingle();
-    final rollover = await _db.transaction(() => rolloverInTransaction(
-          reminderId: reminderId,
-          vehicleId: reminder.vehicleId,
-          completedOdometer: vehicle.currentOdometer,
-          completedDate: DateTime.now(),
-        ));
+    final reminder = await (_db.select(
+      _db.reminders,
+    )..where((t) => t.id.equals(reminderId))).getSingle();
+    final vehicle = await (_db.select(
+      _db.vehicles,
+    )..where((t) => t.id.equals(reminder.vehicleId))).getSingle();
+    final rollover = await _db.transaction(
+      () => rolloverInTransaction(
+        reminderId: reminderId,
+        vehicleId: reminder.vehicleId,
+        completedOdometer: vehicle.currentOdometer,
+        completedDate: DateTime.now(),
+      ),
+    );
     await applyRollover(rollover);
   }
 
   Future<void> delete(int reminderId) async {
-    await (_db.delete(_db.reminders)..where((t) => t.id.equals(reminderId)))
-        .go();
+    await (_db.delete(
+      _db.reminders,
+    )..where((t) => t.id.equals(reminderId))).go();
     await _notifications.cancelReminder(reminderId);
   }
 
@@ -193,35 +221,40 @@ class ReminderRepository {
     required int completedOdometer,
     required DateTime completedDate,
   }) async {
-    final reminder = await (_db.select(_db.reminders)
-          ..where((t) => t.id.equals(reminderId)))
-        .getSingleOrNull();
+    final reminder = await (_db.select(
+      _db.reminders,
+    )..where((t) => t.id.equals(reminderId))).getSingleOrNull();
     if (reminder == null || reminder.vehicleId != vehicleId) return null;
 
     final next = computeNext(
       triggerType: reminder.triggerType,
       intervalKm: reminder.intervalKm,
       intervalDays: reminder.intervalDays,
+      intervalMonths: reminder.intervalMonths,
       baseOdometer: completedOdometer,
       baseDate: completedDate,
     );
     final recurring = next.odometer != null || next.date != null;
 
-    await (_db.update(_db.reminders)..where((t) => t.id.equals(reminderId)))
-        .write(RemindersCompanion(
-      lastDoneOdometer: Value(completedOdometer),
-      lastDoneDate: Value(completedDate),
-      // Sekali pakai: target lama dipertahankan sebagai catatan.
-      nextDueOdometer:
-          recurring ? Value(next.odometer) : const Value.absent(),
-      nextDueDate: recurring ? Value(next.date) : const Value.absent(),
-      odometerAlertSent: const Value(false),
-      isCompleted: Value(!recurring),
-    ));
+    await (_db.update(
+      _db.reminders,
+    )..where((t) => t.id.equals(reminderId))).write(
+      RemindersCompanion(
+        lastDoneOdometer: Value(completedOdometer),
+        lastDoneDate: Value(completedDate),
+        // Sekali pakai: target lama dipertahankan sebagai catatan.
+        nextDueOdometer: recurring
+            ? Value(next.odometer)
+            : const Value.absent(),
+        nextDueDate: recurring ? Value(next.date) : const Value.absent(),
+        odometerAlertSent: const Value(false),
+        isCompleted: Value(!recurring),
+      ),
+    );
 
-    final vehicle = await (_db.select(_db.vehicles)
-          ..where((t) => t.id.equals(vehicleId)))
-        .getSingle();
+    final vehicle = await (_db.select(
+      _db.vehicles,
+    )..where((t) => t.id.equals(vehicleId))).getSingle();
 
     return ReminderRollover(
       reminderId: reminderId,
@@ -239,7 +272,12 @@ class ReminderRepository {
     await _notifications.cancelReminder(r.reminderId);
     if (!r.completed) {
       await _schedule(
-          r.reminderId, r.title, r.vehicleName, r.nextOdometer, r.nextDate);
+        r.reminderId,
+        r.title,
+        r.vehicleName,
+        r.nextOdometer,
+        r.nextDate,
+      );
     }
   }
 
@@ -249,18 +287,20 @@ class ReminderRepository {
     int vehicleId, {
     int warningThresholdKm = AppConstants.odometerWarningKm,
   }) async {
-    final vehicle = await (_db.select(_db.vehicles)
-          ..where((t) => t.id.equals(vehicleId)))
-        .getSingleOrNull();
+    final vehicle = await (_db.select(
+      _db.vehicles,
+    )..where((t) => t.id.equals(vehicleId))).getSingleOrNull();
     if (vehicle == null) return;
 
-    final pending = await (_db.select(_db.reminders)
-          ..where((t) =>
-              t.vehicleId.equals(vehicleId) &
-              t.isCompleted.equals(false) &
-              t.odometerAlertSent.equals(false) &
-              t.nextDueOdometer.isNotNull()))
-        .get();
+    final pending =
+        await (_db.select(_db.reminders)..where(
+              (t) =>
+                  t.vehicleId.equals(vehicleId) &
+                  t.isCompleted.equals(false) &
+                  t.odometerAlertSent.equals(false) &
+                  t.nextDueOdometer.isNotNull(),
+            ))
+            .get();
 
     for (final r in pending) {
       final target = r.nextDueOdometer!;
@@ -276,20 +316,25 @@ class ReminderRepository {
         title: 'Pengingat Servis: ${r.title} (${vehicle.name})',
         body: status,
       );
-      await (_db.update(_db.reminders)..where((t) => t.id.equals(r.id)))
-          .write(const RemindersCompanion(odometerAlertSent: Value(true)));
+      await (_db.update(_db.reminders)..where((t) => t.id.equals(r.id))).write(
+        const RemindersCompanion(odometerAlertSent: Value(true)),
+      );
     }
   }
 
   /// Panggil saat aplikasi dibuka dan setelah restore backup.
   Future<void> rescheduleAll() async {
-    final rows = await (_db.select(_db.reminders).join([
-      innerJoin(
-          _db.vehicles, _db.vehicles.id.equalsExp(_db.reminders.vehicleId)),
-    ])
-          ..where(_db.reminders.isCompleted.equals(false) &
-              _db.reminders.nextDueDate.isNotNull()))
-        .get();
+    final rows =
+        await (_db.select(_db.reminders).join([
+              innerJoin(
+                _db.vehicles,
+                _db.vehicles.id.equalsExp(_db.reminders.vehicleId),
+              ),
+            ])..where(
+              _db.reminders.isCompleted.equals(false) &
+                  _db.reminders.nextDueDate.isNotNull(),
+            ))
+            .get();
 
     for (final row in rows) {
       final r = row.readTable(_db.reminders);

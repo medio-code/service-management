@@ -22,6 +22,10 @@ class Reminders extends Table {
   /// di next_due_*).
   IntColumn get intervalKm => integer().nullable()();
   IntColumn get intervalDays => integer().nullable()();
+
+  /// Periode kalender (bulan; 1 tahun = 12 bulan). Menggantikan intervalDays
+  /// untuk reminder baru; intervalDays tetap dibaca untuk data lama.
+  IntColumn get intervalMonths => integer().nullable()();
   IntColumn get lastDoneOdometer => integer().nullable()();
   DateTimeColumn get lastDoneDate => dateTime().nullable()();
   IntColumn get nextDueOdometer => integer().nullable()();
