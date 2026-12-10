@@ -315,10 +315,8 @@ class _HeroCard extends StatelessWidget {
     return _photoHero(vehicle);
   }
 
-  /// Kartu kendaraan: foto (mobil lebar, motor tinggi) dengan efek 3D halus,
-  /// teks di kiri atas. Keduanya menghadap kiri-depan.
+  /// Kartu kendaraan: ornamen tech + nama kendaraan yang mengecil otomatis.
   Widget _photoHero(Vehicle v) {
-    final isCar = v.type == VehicleType.car;
     final sub = [
       v.brandModel,
       v.year?.toString(),
@@ -328,7 +326,7 @@ class _HeroCard extends StatelessWidget {
       if (v.plateNumber != null) v.plateNumber!,
     ].join(' · ');
     return Container(
-      height: 250,
+      height: 190,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
@@ -342,64 +340,36 @@ class _HeroCard extends StatelessWidget {
       child: Stack(
         children: [
           const Positioned.fill(child: _TechBackdrop()),
-          if (isCar)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 4,
-              child: _AnimatedPhoto(
-                asset: 'assets/images/hero_car.png',
-                label: 'Foto mobil ${v.name}',
-              ),
-            )
-          else
-            Positioned(
-              right: 10,
-              bottom: 6,
-              height: 190,
-              child: _AnimatedPhoto(
-                asset: 'assets/images/hero_motor.png',
-                label: 'Foto motor ${v.name}',
-                height: 190,
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: isCar ? 190 : 160),
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  _fit(
                     label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    const TextStyle(
                       color: AppColors.textMuted,
-                      fontSize: 12,
+                      fontSize: 13,
                       letterSpacing: 2,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
+                  const SizedBox(height: 8),
+                  _fit(
                     v.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    const TextStyle(fontSize: 36, fontWeight: FontWeight.w800),
                   ),
-                  if (sub.isNotEmpty)
-                    Text(
+                  if (sub.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    _fit(
                       sub,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      const TextStyle(
                         color: AppColors.textMuted,
-                        fontSize: 12,
+                        fontSize: 15,
                       ),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -408,6 +378,16 @@ class _HeroCard extends StatelessWidget {
       ),
     );
   }
+
+  /// Teks satu baris yang mengecil otomatis bila lebih panjang dari kartu.
+  Widget _fit(String text, TextStyle style) => SizedBox(
+    width: double.infinity,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(text, maxLines: 1, style: style),
+    ),
+  );
 
   Widget _emptyHero() {
     return Container(
@@ -584,112 +564,6 @@ class _QuickAction extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Foto kendaraan dengan efek 3D ringan: masuk dari kanan, lalu "bernapas"
-/// (putar kecil pada sumbu Y + naik-turun) dengan bayangan di bawahnya.
-/// Berhenti bila animasi dimatikan di pengaturan perangkat.
-class _AnimatedPhoto extends StatefulWidget {
-  final String asset;
-  final String label;
-  final double? height;
-  const _AnimatedPhoto({required this.asset, required this.label, this.height});
-
-  @override
-  State<_AnimatedPhoto> createState() => _AnimatedPhotoState();
-}
-
-class _AnimatedPhotoState extends State<_AnimatedPhoto>
-    with TickerProviderStateMixin {
-  late final AnimationController _intro = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..forward();
-  late final AnimationController _idle = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 5500),
-  );
-  bool _started = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    if (reduce) {
-      _idle.stop();
-      _intro.value = 1;
-      _started = false;
-    } else if (!_started) {
-      _idle.repeat(reverse: true);
-      _started = true;
-    }
-  }
-
-  @override
-  void dispose() {
-    _intro.dispose();
-    _idle.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([_intro, _idle]),
-      builder: (_, _) {
-        final enter = Curves.easeOutCubic.transform(_intro.value);
-        final t = Curves.easeInOut.transform(_idle.value) - 0.5; // -0.5..0.5
-        final transform = Matrix4.identity()
-          ..setEntry(3, 2, 0.0014)
-          ..rotateY(t * 0.18)
-          ..rotateX(0.02);
-        return Opacity(
-          opacity: enter,
-          child: Transform.translate(
-            offset: Offset((1 - enter) * 60, -t * 5),
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              children: [
-                // bayangan di tanah
-                Positioned(
-                  bottom: 0,
-                  child: Container(
-                    width: 190 + t * 20,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.rectangle,
-                      borderRadius: BorderRadius.circular(40),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.55),
-                          blurRadius: 14,
-                          spreadRadius: 2,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Transform(
-                  alignment: Alignment.center,
-                  transform: transform,
-                  child: Image.asset(
-                    widget.asset,
-                    cacheWidth: 800,
-                    height: widget.height,
-                    fit: widget.height == null
-                        ? BoxFit.fitWidth
-                        : BoxFit.contain,
-                    alignment: Alignment.bottomCenter,
-                    semanticLabel: widget.label,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 }

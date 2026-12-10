@@ -77,8 +77,6 @@ flutter:
 
   assets:
     - assets/icon/icon.png
-    - assets/images/hero_car.png
-    - assets/images/hero_motor.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:
