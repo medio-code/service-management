@@ -65,6 +65,11 @@ class _AddEditVehicleScreenState extends ConsumerState<AddEditVehicleScreen> {
             currentOdometer: Value(parseInt(_odo.text) ?? 0),
           ),
         );
+        // Kenaikan odometer lewat form ubah ikut tercatat untuk tracking jarak.
+        final newOdo = parseInt(_odo.text) ?? 0;
+        if (newOdo > widget.vehicle!.currentOdometer) {
+          await repo.recordOdometer(widget.vehicle!.id, newOdo);
+        }
       }
       if (mounted) Navigator.pop(context);
     } catch (e) {

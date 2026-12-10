@@ -434,6 +434,13 @@ void main() {
       'Belum ada kendaraan',
       'Tambah Kendaraan',
       'Odometer',
+      'Update odometer',
+      'Jarak tempuh',
+      'Seminggu',
+      'Sebulan',
+      'Setahun',
+      'Biaya BBM',
+      'Harga BBM per liter',
       'Efisiensi BBM · km/L',
       'Biaya bulan ini',
       'Pengingat aktif',
@@ -448,10 +455,17 @@ void main() {
       'Riwayat Servis',
       'Riwayat BBM',
     ]) {
+      for (var i = 0; i < 30 && !tester.any(find.text(t)); i++) {
+        await tester.drag(
+            find.byType(Scrollable).first, const Offset(0, -400));
+        await tester.pump();
+      }
       expect(find.text(t), findsWidgets, reason: t);
     }
 
     // Aksi cepat tanpa kendaraan -> form tambah kendaraan
+    await tester.scrollUntilVisible(find.text('Servis').first, -400,
+        scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Servis').first);
     await tester.pumpAndSettle();
     expect(find.byType(AddEditVehicleScreen), findsOneWidget);

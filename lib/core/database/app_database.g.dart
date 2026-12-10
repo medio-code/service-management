@@ -2717,6 +2717,315 @@ class FuelLogsCompanion extends UpdateCompanion<FuelLog> {
   }
 }
 
+class $OdometerLogsTable extends OdometerLogs
+    with TableInfo<$OdometerLogsTable, OdometerLog> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OdometerLogsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _vehicleIdMeta = const VerificationMeta(
+    'vehicleId',
+  );
+  @override
+  late final GeneratedColumn<int> vehicleId = GeneratedColumn<int>(
+    'vehicle_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES vehicles (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _readingDateMeta = const VerificationMeta(
+    'readingDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> readingDate = GeneratedColumn<DateTime>(
+    'reading_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _odometerMeta = const VerificationMeta(
+    'odometer',
+  );
+  @override
+  late final GeneratedColumn<int> odometer = GeneratedColumn<int>(
+    'odometer',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(odometer).isBiggerOrEqualValue(0),
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, vehicleId, readingDate, odometer];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'odometer_logs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OdometerLog> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('vehicle_id')) {
+      context.handle(
+        _vehicleIdMeta,
+        vehicleId.isAcceptableOrUnknown(data['vehicle_id']!, _vehicleIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_vehicleIdMeta);
+    }
+    if (data.containsKey('reading_date')) {
+      context.handle(
+        _readingDateMeta,
+        readingDate.isAcceptableOrUnknown(
+          data['reading_date']!,
+          _readingDateMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_readingDateMeta);
+    }
+    if (data.containsKey('odometer')) {
+      context.handle(
+        _odometerMeta,
+        odometer.isAcceptableOrUnknown(data['odometer']!, _odometerMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_odometerMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OdometerLog map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OdometerLog(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      vehicleId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}vehicle_id'],
+      )!,
+      readingDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}reading_date'],
+      )!,
+      odometer: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}odometer'],
+      )!,
+    );
+  }
+
+  @override
+  $OdometerLogsTable createAlias(String alias) {
+    return $OdometerLogsTable(attachedDatabase, alias);
+  }
+}
+
+class OdometerLog extends DataClass implements Insertable<OdometerLog> {
+  final int id;
+  final int vehicleId;
+  final DateTime readingDate;
+  final int odometer;
+  const OdometerLog({
+    required this.id,
+    required this.vehicleId,
+    required this.readingDate,
+    required this.odometer,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['vehicle_id'] = Variable<int>(vehicleId);
+    map['reading_date'] = Variable<DateTime>(readingDate);
+    map['odometer'] = Variable<int>(odometer);
+    return map;
+  }
+
+  OdometerLogsCompanion toCompanion(bool nullToAbsent) {
+    return OdometerLogsCompanion(
+      id: Value(id),
+      vehicleId: Value(vehicleId),
+      readingDate: Value(readingDate),
+      odometer: Value(odometer),
+    );
+  }
+
+  factory OdometerLog.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OdometerLog(
+      id: serializer.fromJson<int>(json['id']),
+      vehicleId: serializer.fromJson<int>(json['vehicleId']),
+      readingDate: serializer.fromJson<DateTime>(json['readingDate']),
+      odometer: serializer.fromJson<int>(json['odometer']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'vehicleId': serializer.toJson<int>(vehicleId),
+      'readingDate': serializer.toJson<DateTime>(readingDate),
+      'odometer': serializer.toJson<int>(odometer),
+    };
+  }
+
+  OdometerLog copyWith({
+    int? id,
+    int? vehicleId,
+    DateTime? readingDate,
+    int? odometer,
+  }) => OdometerLog(
+    id: id ?? this.id,
+    vehicleId: vehicleId ?? this.vehicleId,
+    readingDate: readingDate ?? this.readingDate,
+    odometer: odometer ?? this.odometer,
+  );
+  OdometerLog copyWithCompanion(OdometerLogsCompanion data) {
+    return OdometerLog(
+      id: data.id.present ? data.id.value : this.id,
+      vehicleId: data.vehicleId.present ? data.vehicleId.value : this.vehicleId,
+      readingDate: data.readingDate.present
+          ? data.readingDate.value
+          : this.readingDate,
+      odometer: data.odometer.present ? data.odometer.value : this.odometer,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OdometerLog(')
+          ..write('id: $id, ')
+          ..write('vehicleId: $vehicleId, ')
+          ..write('readingDate: $readingDate, ')
+          ..write('odometer: $odometer')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, vehicleId, readingDate, odometer);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OdometerLog &&
+          other.id == this.id &&
+          other.vehicleId == this.vehicleId &&
+          other.readingDate == this.readingDate &&
+          other.odometer == this.odometer);
+}
+
+class OdometerLogsCompanion extends UpdateCompanion<OdometerLog> {
+  final Value<int> id;
+  final Value<int> vehicleId;
+  final Value<DateTime> readingDate;
+  final Value<int> odometer;
+  const OdometerLogsCompanion({
+    this.id = const Value.absent(),
+    this.vehicleId = const Value.absent(),
+    this.readingDate = const Value.absent(),
+    this.odometer = const Value.absent(),
+  });
+  OdometerLogsCompanion.insert({
+    this.id = const Value.absent(),
+    required int vehicleId,
+    required DateTime readingDate,
+    required int odometer,
+  }) : vehicleId = Value(vehicleId),
+       readingDate = Value(readingDate),
+       odometer = Value(odometer);
+  static Insertable<OdometerLog> custom({
+    Expression<int>? id,
+    Expression<int>? vehicleId,
+    Expression<DateTime>? readingDate,
+    Expression<int>? odometer,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (vehicleId != null) 'vehicle_id': vehicleId,
+      if (readingDate != null) 'reading_date': readingDate,
+      if (odometer != null) 'odometer': odometer,
+    });
+  }
+
+  OdometerLogsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? vehicleId,
+    Value<DateTime>? readingDate,
+    Value<int>? odometer,
+  }) {
+    return OdometerLogsCompanion(
+      id: id ?? this.id,
+      vehicleId: vehicleId ?? this.vehicleId,
+      readingDate: readingDate ?? this.readingDate,
+      odometer: odometer ?? this.odometer,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (vehicleId.present) {
+      map['vehicle_id'] = Variable<int>(vehicleId.value);
+    }
+    if (readingDate.present) {
+      map['reading_date'] = Variable<DateTime>(readingDate.value);
+    }
+    if (odometer.present) {
+      map['odometer'] = Variable<int>(odometer.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OdometerLogsCompanion(')
+          ..write('id: $id, ')
+          ..write('vehicleId: $vehicleId, ')
+          ..write('readingDate: $readingDate, ')
+          ..write('odometer: $odometer')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2724,6 +3033,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $RemindersTable reminders = $RemindersTable(this);
   late final $ServiceLogsTable serviceLogs = $ServiceLogsTable(this);
   late final $FuelLogsTable fuelLogs = $FuelLogsTable(this);
+  late final $OdometerLogsTable odometerLogs = $OdometerLogsTable(this);
   late final Index idxServiceLogsVehicleDate = Index(
     'idx_service_logs_vehicle_date',
     'CREATE INDEX idx_service_logs_vehicle_date ON service_logs (vehicle_id, service_date)',
@@ -2736,6 +3046,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_reminders_vehicle_completed',
     'CREATE INDEX idx_reminders_vehicle_completed ON reminders (vehicle_id, is_completed)',
   );
+  late final Index idxOdometerLogsVehicleDate = Index(
+    'idx_odometer_logs_vehicle_date',
+    'CREATE INDEX idx_odometer_logs_vehicle_date ON odometer_logs (vehicle_id, reading_date)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2745,9 +3059,11 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     reminders,
     serviceLogs,
     fuelLogs,
+    odometerLogs,
     idxServiceLogsVehicleDate,
     idxFuelLogsVehicleDate,
     idxRemindersVehicleCompleted,
+    idxOdometerLogsVehicleDate,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -2778,6 +3094,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('fuel_logs', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'vehicles',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('odometer_logs', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -2859,6 +3182,24 @@ final class $$VehiclesTableReferences
     ).filter((f) => f.vehicleId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_fuelLogsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$OdometerLogsTable, List<OdometerLog>>
+  _odometerLogsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.odometerLogs,
+    aliasName: 'vehicles__id__odometer_logs__vehicle_id',
+  );
+
+  $$OdometerLogsTableProcessedTableManager get odometerLogsRefs {
+    final manager = $$OdometerLogsTableTableManager(
+      $_db,
+      $_db.odometerLogs,
+    ).filter((f) => f.vehicleId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_odometerLogsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -2985,6 +3326,31 @@ class $$VehiclesTableFilterComposer
           }) => $$FuelLogsTableFilterComposer(
             $db: $db,
             $table: $db.fuelLogs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> odometerLogsRefs(
+    Expression<bool> Function($$OdometerLogsTableFilterComposer f) f,
+  ) {
+    final $$OdometerLogsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.odometerLogs,
+      getReferencedColumn: (t) => t.vehicleId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OdometerLogsTableFilterComposer(
+            $db: $db,
+            $table: $db.odometerLogs,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -3166,6 +3532,31 @@ class $$VehiclesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> odometerLogsRefs<T extends Object>(
+    Expression<T> Function($$OdometerLogsTableAnnotationComposer a) f,
+  ) {
+    final $$OdometerLogsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.odometerLogs,
+      getReferencedColumn: (t) => t.vehicleId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OdometerLogsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.odometerLogs,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$VehiclesTableTableManager
@@ -3185,6 +3576,7 @@ class $$VehiclesTableTableManager
             bool remindersRefs,
             bool serviceLogsRefs,
             bool fuelLogsRefs,
+            bool odometerLogsRefs,
           })
         > {
   $$VehiclesTableTableManager(_$AppDatabase db, $VehiclesTable table)
@@ -3255,6 +3647,7 @@ class $$VehiclesTableTableManager
                 remindersRefs = false,
                 serviceLogsRefs = false,
                 fuelLogsRefs = false,
+                odometerLogsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -3262,6 +3655,7 @@ class $$VehiclesTableTableManager
                     if (remindersRefs) db.reminders,
                     if (serviceLogsRefs) db.serviceLogs,
                     if (fuelLogsRefs) db.fuelLogs,
+                    if (odometerLogsRefs) db.odometerLogs,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -3326,6 +3720,26 @@ class $$VehiclesTableTableManager
                           referencedColumn: 'vehicle_id',
                           typedResults: items,
                         ),
+                      if (odometerLogsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Vehicle,
+                          $VehiclesTable,
+                          OdometerLog,
+                          $OdometerLogsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$VehiclesTableReferences
+                              ._odometerLogsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$VehiclesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).odometerLogsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'vehicle_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -3350,6 +3764,7 @@ typedef $$VehiclesTableProcessedTableManager =
         bool remindersRefs,
         bool serviceLogsRefs,
         bool fuelLogsRefs,
+        bool odometerLogsRefs,
       })
     >;
 typedef $$RemindersTableCreateCompanionBuilder = RemindersCompanion Function({
@@ -4863,6 +5278,298 @@ typedef $$FuelLogsTableProcessedTableManager =
       FuelLog,
       PrefetchHooks Function({bool vehicleId})
     >;
+typedef $$OdometerLogsTableCreateCompanionBuilder =
+    OdometerLogsCompanion Function({
+      Value<int> id,
+      required int vehicleId,
+      required DateTime readingDate,
+      required int odometer,
+    });
+typedef $$OdometerLogsTableUpdateCompanionBuilder =
+    OdometerLogsCompanion Function({
+      Value<int> id,
+      Value<int> vehicleId,
+      Value<DateTime> readingDate,
+      Value<int> odometer,
+    });
+
+final class $$OdometerLogsTableReferences
+    extends BaseReferences<_$AppDatabase, $OdometerLogsTable, OdometerLog> {
+  $$OdometerLogsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $VehiclesTable _vehicleIdTable(_$AppDatabase db) =>
+      db.vehicles.createAlias('odometer_logs__vehicle_id__vehicles__id');
+
+  $$VehiclesTableProcessedTableManager get vehicleId {
+    final $_column = $_itemColumn<int>('vehicle_id')!;
+
+    final manager = $$VehiclesTableTableManager(
+      $_db,
+      $_db.vehicles,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_vehicleIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$OdometerLogsTableFilterComposer
+    extends Composer<_$AppDatabase, $OdometerLogsTable> {
+  $$OdometerLogsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get readingDate => $composableBuilder(
+    column: $table.readingDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get odometer => $composableBuilder(
+    column: $table.odometer,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$VehiclesTableFilterComposer get vehicleId {
+    final $$VehiclesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.vehicleId,
+      referencedTable: $db.vehicles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$VehiclesTableFilterComposer(
+            $db: $db,
+            $table: $db.vehicles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OdometerLogsTableOrderingComposer
+    extends Composer<_$AppDatabase, $OdometerLogsTable> {
+  $$OdometerLogsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get readingDate => $composableBuilder(
+    column: $table.readingDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get odometer => $composableBuilder(
+    column: $table.odometer,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$VehiclesTableOrderingComposer get vehicleId {
+    final $$VehiclesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.vehicleId,
+      referencedTable: $db.vehicles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$VehiclesTableOrderingComposer(
+            $db: $db,
+            $table: $db.vehicles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OdometerLogsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OdometerLogsTable> {
+  $$OdometerLogsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get readingDate => $composableBuilder(
+    column: $table.readingDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get odometer =>
+      $composableBuilder(column: $table.odometer, builder: (column) => column);
+
+  $$VehiclesTableAnnotationComposer get vehicleId {
+    final $$VehiclesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.vehicleId,
+      referencedTable: $db.vehicles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$VehiclesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.vehicles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$OdometerLogsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OdometerLogsTable,
+          OdometerLog,
+          $$OdometerLogsTableFilterComposer,
+          $$OdometerLogsTableOrderingComposer,
+          $$OdometerLogsTableAnnotationComposer,
+          $$OdometerLogsTableCreateCompanionBuilder,
+          $$OdometerLogsTableUpdateCompanionBuilder,
+          (OdometerLog, $$OdometerLogsTableReferences),
+          OdometerLog,
+          PrefetchHooks Function({bool vehicleId})
+        > {
+  $$OdometerLogsTableTableManager(_$AppDatabase db, $OdometerLogsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OdometerLogsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OdometerLogsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OdometerLogsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> vehicleId = const Value.absent(),
+                Value<DateTime> readingDate = const Value.absent(),
+                Value<int> odometer = const Value.absent(),
+              }) => OdometerLogsCompanion(
+                id: id,
+                vehicleId: vehicleId,
+                readingDate: readingDate,
+                odometer: odometer,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int vehicleId,
+                required DateTime readingDate,
+                required int odometer,
+              }) => OdometerLogsCompanion.insert(
+                id: id,
+                vehicleId: vehicleId,
+                readingDate: readingDate,
+                odometer: odometer,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OdometerLogsTable, OdometerLog>(table),
+                  $$OdometerLogsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({vehicleId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (vehicleId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.vehicleId,
+                        referencedTable: $$OdometerLogsTableReferences
+                            ._vehicleIdTable(db),
+                        referencedColumn: $$OdometerLogsTableReferences
+                            ._vehicleIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$OdometerLogsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OdometerLogsTable,
+      OdometerLog,
+      $$OdometerLogsTableFilterComposer,
+      $$OdometerLogsTableOrderingComposer,
+      $$OdometerLogsTableAnnotationComposer,
+      $$OdometerLogsTableCreateCompanionBuilder,
+      $$OdometerLogsTableUpdateCompanionBuilder,
+      (OdometerLog, $$OdometerLogsTableReferences),
+      OdometerLog,
+      PrefetchHooks Function({bool vehicleId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4875,4 +5582,6 @@ class $AppDatabaseManager {
       $$ServiceLogsTableTableManager(_db, _db.serviceLogs);
   $$FuelLogsTableTableManager get fuelLogs =>
       $$FuelLogsTableTableManager(_db, _db.fuelLogs);
+  $$OdometerLogsTableTableManager get odometerLogs =>
+      $$OdometerLogsTableTableManager(_db, _db.odometerLogs);
 }

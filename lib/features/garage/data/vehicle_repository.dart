@@ -59,6 +59,32 @@ class VehicleRepository {
     return rows > 0;
   }
 
+  /// Catat pembacaan odometer manual. Odometer kendaraan hanya boleh naik;
+  /// angka lebih kecil dari odometer saat ini ditolak.
+  Future<void> recordOdometer(int vehicleId, int odometer,
+      {DateTime? date}) async {
+    final v = await (_db.select(_db.vehicles)
+          ..where((t) => t.id.equals(vehicleId)))
+        .getSingle();
+    if (odometer < v.currentOdometer) {
+      throw ArgumentError(
+          'Odometer tidak boleh lebih kecil dari ${v.currentOdometer} km.');
+    }
+    await _db.transaction(() async {
+      await _db.into(_db.odometerLogs).insert(OdometerLogsCompanion.insert(
+            vehicleId: vehicleId,
+            readingDate: date ?? DateTime.now(),
+            odometer: odometer,
+          ));
+      await raiseOdometerIfHigher(vehicleId, odometer);
+    });
+  }
+
+  Stream<List<OdometerLog>> watchOdometerLogs(int vehicleId) =>
+      (_db.select(_db.odometerLogs)
+            ..where((t) => t.vehicleId.equals(vehicleId)))
+          .watch();
+
   /// Menetapkan odometer ke MAX(odometer) dari log servis dan BBM.
   /// Dipakai setelah log dihapus atau salah input.
   Future<int> recalculateOdometer(int vehicleId) async {
@@ -74,7 +100,14 @@ class VehicleRepository {
           ..where(_db.fuelLogs.vehicleId.equals(vehicleId)))
         .map((r) => r.read(f))
         .getSingle();
-    final value = [sMax ?? 0, fMax ?? 0].reduce((a, b) => a > b ? a : b);
+    final o = _db.odometerLogs.odometer.max();
+    final oMax = await (_db.selectOnly(_db.odometerLogs)
+          ..addColumns([o])
+          ..where(_db.odometerLogs.vehicleId.equals(vehicleId)))
+        .map((r) => r.read(o))
+        .getSingle();
+    final value =
+        [sMax ?? 0, fMax ?? 0, oMax ?? 0].reduce((a, b) => a > b ? a : b);
     await update(vehicleId, VehiclesCompanion(currentOdometer: Value(value)));
     return value;
   }

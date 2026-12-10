@@ -18,6 +18,8 @@ import '../../../maintenance/presentation/history_screen.dart';
 import '../../../reminders/presentation/reminder_list_screen.dart';
 import '../../../settings/presentation/settings_screen.dart';
 import '../widgets/expense_chart_widget.dart';
+import '../widgets/fuel_insights_cards.dart';
+import '../widgets/odometer_tracking.dart';
 import '../widgets/upcoming_reminder_card.dart';
 
 String _greeting() {
@@ -210,6 +212,17 @@ class _Body extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => v == null
+                      ? needVehicle()
+                      : showUpdateOdometerSheet(context, v),
+                  icon: const Icon(Icons.speed, size: 18),
+                  label: const Text('Update odometer'),
+                ),
+              ),
+              const SizedBox(height: 14),
               SegmentBar(progress: progress),
               const SizedBox(height: 8),
               Text(
@@ -222,6 +235,12 @@ class _Body extends ConsumerWidget {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        TravelDistanceCard(vehicle: v),
+        const SizedBox(height: 12),
+        FuelCostCard(vehicle: v),
+        const SizedBox(height: 12),
+        FuelPriceCard(vehicle: v),
         const SizedBox(height: 12),
         AppCard(
           padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
@@ -569,7 +588,7 @@ class _QuickAction extends StatelessWidget {
 }
 
 /// Ornamen "tech" di belakang foto kendaraan: grid tipis, cincin HUD putus-putus
-/// yang berputar, cincin lantai, braket sudut, garis scan, dan titik data.
+/// yang berputar, cincin lantai, garis scan, dan titik data.
 /// Statis bila animasi dimatikan di pengaturan perangkat.
 class _TechBackdrop extends StatefulWidget {
   const _TechBackdrop();
@@ -689,19 +708,7 @@ class _TechPainter extends CustomPainter {
     );
     canvas.drawLine(Offset(sx, 0), Offset(sx, size.height), line(0.10));
 
-    // braket sudut
-    final br = line(0.35, 1.6)..strokeCap = StrokeCap.round;
-    const m = 10.0, l = 14.0;
     final w = size.width, h = size.height;
-    for (final (x, y, dx, dy) in [
-      (m, m, 1.0, 1.0),
-      (w - m, m, -1.0, 1.0),
-      (m, h - m, 1.0, -1.0),
-      (w - m, h - m, -1.0, -1.0),
-    ]) {
-      canvas.drawLine(Offset(x, y), Offset(x + dx * l, y), br);
-      canvas.drawLine(Offset(x, y), Offset(x, y + dy * l), br);
-    }
 
     // titik data berkedip
     final dot = Paint()..color = Colors.white;

@@ -5,6 +5,8 @@ import '../../../core/database/app_database.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/fuel_insights.dart';
+import '../../dashboard/presentation/widgets/fuel_insights_cards.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/form_fields.dart';
 import '../../../shared/widgets/wizard.dart';
@@ -39,6 +41,31 @@ class _AddFuelLogScreenState extends ConsumerState<AddFuelLogScreen> {
   late DateTime _date = _ex?.refuelDate ?? DateTime.now();
   late bool _full = _ex?.isFullTank ?? true;
   bool _saving = false;
+
+  /// Jenis BBM yang dipilih lewat chip; 'Lainnya' = ketik sendiri.
+  late String? _typeChoice = () {
+    final t = FuelInsights.normalizeType(_ex?.fuelType);
+    if (t == null) return null;
+    return FuelInsights.types.contains(t) ? t : _other;
+  }();
+  static const _other = 'Lainnya';
+
+  void _pickType(String t) {
+    setState(() => _typeChoice = _typeChoice == t ? null : t);
+    if (_typeChoice == null) return;
+    if (_typeChoice == _other) {
+      _fuelType.clear();
+      return;
+    }
+    _fuelType.text = t;
+    // Isi harga dari pengisian terakhir jenis yang sama (hanya bila kosong).
+    if (_price.text.trim().isEmpty) {
+      final logs =
+          ref.read(fuelLogsProvider(widget.vehicle.id)).value ?? const [];
+      final p = FuelInsights.lastPriceFor(fuelPoints(logs), t);
+      if (p != null) setState(() => _price.text = p.toString());
+    }
+  }
 
   @override
   void dispose() {
@@ -84,9 +111,9 @@ class _AddFuelLogScreenState extends ConsumerState<AddFuelLogScreen> {
     setState(() => _saving = true);
     try {
       final repo = ref.read(fuelRepositoryProvider);
-      final fuelType = _fuelType.text.trim().isEmpty
+      final fuelType = _typeChoice == null
           ? null
-          : _fuelType.text.trim();
+          : FuelInsights.normalizeType(_fuelType.text);
       final notes = _notes.text.trim().isEmpty ? null : _notes.text.trim();
       if (_ex == null) {
         await repo.add(
@@ -166,6 +193,30 @@ class _AddFuelLogScreenState extends ConsumerState<AddFuelLogScreen> {
               const Text('Detail pengisian',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
               const SizedBox(height: 14),
+              const Text('Jenis BBM',
+                  style: TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final t in [...FuelInsights.types, _other])
+                    ChoiceChip(
+                      label: Text(t),
+                      selected: _typeChoice == t,
+                      onSelected: (_) => _pickType(t),
+                    ),
+                ],
+              ),
+              if (_typeChoice == _other) ...[
+                const SizedBox(height: 10),
+                AppTextField(
+                  controller: _fuelType,
+                  label: 'Nama jenis BBM',
+                  onChanged: (_) => setState(() {}),
+                ),
+              ],
+              const SizedBox(height: 14),
               AppTextField(
                 controller: _liters,
                 label: 'Jumlah liter',
@@ -210,11 +261,6 @@ class _AddFuelLogScreenState extends ConsumerState<AddFuelLogScreen> {
                   ),
                 ),
               const SizedBox(height: 14),
-              AppTextField(
-                controller: _fuelType,
-                label: 'Jenis BBM (mis. Pertamax)',
-              ),
-              const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Isi penuh (full tank)'),

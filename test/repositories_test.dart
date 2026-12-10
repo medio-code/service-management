@@ -6,6 +6,8 @@ import 'package:service_management/core/services/notification_service.dart';
 import 'package:service_management/features/fuel/data/fuel_repository.dart';
 import 'package:service_management/features/garage/data/vehicle_repository.dart';
 import 'package:service_management/features/maintenance/data/service_repository.dart';
+import 'package:service_management/core/utils/fuel_insights.dart';
+import 'package:service_management/core/utils/odometer_tracker.dart';
 import 'package:service_management/features/reminders/data/reminder_repository.dart';
 
 class FakeNotifications extends NotificationService {
@@ -67,6 +69,82 @@ void main() {
         DateTime(2027, 2, 15));
     expect(ReminderRepository.addMonths(DateTime(2024, 2, 29), 12),
         DateTime(2025, 2, 28));
+  });
+
+  test('update odometer manual: naik tercatat, turun ditolak', () async {
+    final v = await addVehicle('A');
+    await vehicles.recordOdometer(v, 1000, date: DateTime(2026, 1, 1));
+    await vehicles.recordOdometer(v, 1500, date: DateTime(2026, 1, 8));
+    expect((await vehicles.getActive())!.currentOdometer, 1500);
+    expect(() => vehicles.recordOdometer(v, 1400), throwsArgumentError);
+    expect((await db.select(db.odometerLogs).get()).length, 2);
+  });
+
+  test('jarak tempuh per periode dari pembacaan odometer', () {
+    final now = DateTime(2026, 6, 15);
+    final r = [
+      OdoReading(DateTime(2025, 6, 1), 10000),
+      OdoReading(DateTime(2026, 5, 10), 14000),
+      OdoReading(DateTime(2026, 6, 1), 14500),
+      OdoReading(DateTime(2026, 6, 14), 14800),
+    ];
+    expect(OdometerTracker.distance(r, TrackPeriod.week, now).km, 300);
+    expect(OdometerTracker.distance(r, TrackPeriod.month, now).km, 800);
+    final y = OdometerTracker.distance(r, TrackPeriod.year, now);
+    expect(y.km, 4800);
+    expect(y.partial, isFalse);
+    final few = OdometerTracker.distance([r.first], TrackPeriod.week, now);
+    expect(few.hasData, isFalse);
+  });
+
+  test('statistik harga per liter: terakhir, rata-rata, filter jenis', () {
+    FuelPoint pt(int d, int price, double l, String? t) => FuelPoint(
+        date: DateTime(2026, 1, d),
+        pricePerLiter: price,
+        liters: l,
+        totalCost: (price * l).round(),
+        type: t);
+    final all = [
+      pt(1, 10000, 10, 'Pertalite'),
+      pt(5, 12500, 10, 'Pertamax'),
+      pt(9, 10500, 20, 'pertalite'),
+    ];
+    final s = FuelInsights.priceStats(all)!;
+    expect(s.last, 10500);
+    expect(s.change, -2000);
+    final p = FuelInsights.priceStats(all, type: 'Pertalite')!;
+    expect(p.series.length, 2);
+    expect(p.last, 10500);
+    expect(p.change, 500);
+    expect(p.average.round(), 10333);
+    expect(FuelInsights.lastPriceFor(all, 'Pertamax'), 12500);
+    expect(FuelInsights.priceStats(all, type: 'Solar'), isNull);
+  });
+
+  test('biaya BBM per periode + Rp/km', () {
+    final now = DateTime(2026, 6, 15);
+    final fuels = [
+      FuelPoint(
+          date: DateTime(2026, 6, 10),
+          pricePerLiter: 10000,
+          liters: 10,
+          totalCost: 100000),
+      FuelPoint(
+          date: DateTime(2026, 3, 1),
+          pricePerLiter: 10000,
+          liters: 20,
+          totalCost: 200000),
+    ];
+    final readings = [
+      OdoReading(DateTime(2026, 6, 1), 1000),
+      OdoReading(DateTime(2026, 6, 14), 1500),
+    ];
+    final w = FuelInsights.periodCost(fuels, readings, TrackPeriod.week, now);
+    expect(w.cost, 100000);
+    expect(w.fills, 1);
+    final y = FuelInsights.periodCost(fuels, readings, TrackPeriod.year, now);
+    expect(y.cost, 300000);
+    expect(y.liters, 30);
   });
 
   test('odometer hanya naik', () async {

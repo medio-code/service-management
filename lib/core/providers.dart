@@ -54,6 +54,10 @@ final fuelLogsProvider = StreamProvider.family<List<FuelLog>, int>(
     (ref, vehicleId) =>
         ref.watch(fuelRepositoryProvider).watchByVehicle(vehicleId));
 
+final odometerLogsProvider = StreamProvider.family<List<OdometerLog>, int>(
+    (ref, vehicleId) =>
+        ref.watch(vehicleRepositoryProvider).watchOdometerLogs(vehicleId));
+
 final remindersProvider = StreamProvider.family<List<Reminder>, int>(
     (ref, vehicleId) =>
         ref.watch(reminderRepositoryProvider).watchByVehicle(vehicleId));

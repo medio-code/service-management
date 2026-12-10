@@ -28,6 +28,8 @@ class BackupService {
           j(await _db.select(_db.serviceLogs).get(), (e) => e.toJson()),
       'fuel_logs':
           j(await _db.select(_db.fuelLogs).get(), (e) => e.toJson()),
+      'odometer_logs':
+          j(await _db.select(_db.odometerLogs).get(), (e) => e.toJson()),
     };
 
     final archive = Archive();
@@ -67,11 +69,12 @@ class BackupService {
     }
 
     List<Map<String, dynamic>> rows(String key) =>
-        (data[key] as List).cast<Map<String, dynamic>>();
+        ((data[key] as List?) ?? const []).cast<Map<String, dynamic>>();
 
     await _db.transaction(() async {
       await _db.delete(_db.serviceLogs).go();
       await _db.delete(_db.fuelLogs).go();
+      await _db.delete(_db.odometerLogs).go();
       await _db.delete(_db.reminders).go();
       await _db.delete(_db.vehicles).go();
 
@@ -86,6 +89,10 @@ class BackupService {
             _db.serviceLogs,
             rows('service_logs')
                 .map((j) => ServiceLog.fromJson(j).toCompanion(false)));
+        b.insertAll(
+            _db.odometerLogs,
+            rows('odometer_logs')
+                .map((j) => OdometerLog.fromJson(j).toCompanion(false)));
         b.insertAll(_db.fuelLogs,
             rows('fuel_logs').map((j) => FuelLog.fromJson(j).toCompanion(false)));
       });
