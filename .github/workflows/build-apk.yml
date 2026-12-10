@@ -44,7 +44,14 @@ jobs:
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --release
+      - name: Build APK (ulangi bila unduhan dependency kena rate limit)
+        run: |
+          for i in 1 2 3 4; do
+            flutter build apk --release && exit 0
+            echo "Percobaan $i gagal; menunggu sebelum mengulang..."
+            sleep $((i * 60))
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v5
         with:
