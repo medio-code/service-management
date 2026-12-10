@@ -35,26 +35,14 @@ class DashboardScreen extends ConsumerWidget {
     return active.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Error: $e')),
-      data: (v) => v == null
-          ? SafeArea(
-              child: EmptyState(
-                icon: Icons.directions_car_outlined,
-                title: 'Selamat datang!',
-                message: 'Tambahkan kendaraan pertamamu untuk mulai mencatat.',
-                actionLabel: 'Tambah Kendaraan',
-                onAction: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const AddEditVehicleScreen())),
-              ),
-            )
-          : _Body(vehicle: v),
+      data: (v) => _Body(vehicle: v),
     );
   }
 }
 
 class _Body extends ConsumerWidget {
-  final Vehicle vehicle;
+  /// null = belum ada kendaraan; dashboard tetap tampil dengan data kosong.
+  final Vehicle? vehicle;
   const _Body({required this.vehicle});
 
   void _push(BuildContext context, Widget screen) =>
@@ -62,22 +50,28 @@ class _Body extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final reminders =
-        ref.watch(remindersProvider(vehicle.id)).value ?? const <Reminder>[];
-    final services =
-        ref.watch(serviceLogsProvider(vehicle.id)).value ?? const <ServiceLog>[];
-    final fuels =
-        ref.watch(fuelLogsProvider(vehicle.id)).value ?? const <FuelLog>[];
-    final avg = FuelCalculator.calculateAverageKmPerLiter(
-        ref.watch(fuelResultsProvider(vehicle.id)));
+    final v = vehicle;
+    final reminders = v == null
+        ? const <Reminder>[]
+        : ref.watch(remindersProvider(v.id)).value ?? const <Reminder>[];
+    final services = v == null
+        ? const <ServiceLog>[]
+        : ref.watch(serviceLogsProvider(v.id)).value ?? const <ServiceLog>[];
+    final fuels = v == null
+        ? const <FuelLog>[]
+        : ref.watch(fuelLogsProvider(v.id)).value ?? const <FuelLog>[];
+    final avg = v == null
+        ? 0.0
+        : FuelCalculator.calculateAverageKmPerLiter(
+            ref.watch(fuelResultsProvider(v.id)));
 
     final expenses = computeMonthlyExpenses(services, fuels);
     final thisMonth = expenses.last.total;
     final pending = reminders.where((r) => !r.isCompleted).toList();
     final alertCount = pending
         .where((r) =>
-            reminderStatus(r, vehicle) == ReminderStatus.overdue ||
-            reminderStatus(r, vehicle) == ReminderStatus.soon)
+            reminderStatus(r, v!) == ReminderStatus.overdue ||
+            reminderStatus(r, v) == ReminderStatus.soon)
         .length;
 
     // Servis berbasis km terdekat -> progres bar odometer.
@@ -91,15 +85,24 @@ class _Body extends ConsumerWidget {
     double? progress;
     String progressLabel = 'Belum ada pengingat berbasis km';
     if (nextKm != null) {
-      final remain = nextKm.nextDueOdometer! - vehicle.currentOdometer;
+      final remain = nextKm.nextDueOdometer! - v!.currentOdometer;
       progress = (1 - remain / nextKm.intervalKm!).clamp(0.0, 1.0);
       progressLabel = remain <= 0
           ? '${nextKm.title} · terlewat ${formatKm(-remain)}'
           : '${nextKm.title} · ${formatKm(remain)} lagi';
     }
 
+    // Tanpa kendaraan, aksi apa pun mengarah ke form tambah kendaraan.
+    void needVehicle() {
+      showSnack(context, 'Tambahkan kendaraan terlebih dahulu');
+      _push(context, const AddEditVehicleScreen());
+    }
+
+    void withVehicle(Widget Function(Vehicle) screen) =>
+        v == null ? needVehicle() : _push(context, screen(v));
+
     void openReminders() =>
-        _push(context, ReminderListScreen(vehicle: vehicle));
+        withVehicle((x) => ReminderListScreen(vehicle: x));
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
@@ -133,16 +136,16 @@ class _Body extends ConsumerWidget {
         Text('${_greeting()},',
             style: const TextStyle(fontSize: 20, color: AppColors.textMuted)),
         const SizedBox(height: 2),
-        Text(vehicle.name,
+        Text(v?.name ?? 'Belum ada kendaraan',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
         const SizedBox(height: 18),
-        _HeroCard(vehicle: vehicle),
+        _HeroCard(
+            vehicle: v, onAdd: () => _push(context, const AddEditVehicleScreen())),
         const SizedBox(height: 12),
         AppCard(
-          onTap: () =>
-              _push(context, AddEditVehicleScreen(vehicle: vehicle)),
+          onTap: () => _push(context, AddEditVehicleScreen(vehicle: v)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -162,7 +165,7 @@ class _Body extends ConsumerWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(formatNumber(vehicle.currentOdometer),
+                  Text(formatNumber(v?.currentOdometer ?? 0),
                       style: const TextStyle(
                           fontSize: 34, fontWeight: FontWeight.w300)),
                   const SizedBox(width: 6),
@@ -213,18 +216,15 @@ class _Body extends ConsumerWidget {
             _QuickAction(
                 icon: Icons.build_outlined,
                 label: 'Servis',
-                onTap: () =>
-                    _push(context, AddServiceLogScreen(vehicle: vehicle))),
+                onTap: () => withVehicle((x) => AddServiceLogScreen(vehicle: x))),
             _QuickAction(
                 icon: Icons.local_gas_station_outlined,
                 label: 'BBM',
-                onTap: () =>
-                    _push(context, AddFuelLogScreen(vehicle: vehicle))),
+                onTap: () => withVehicle((x) => AddFuelLogScreen(vehicle: x))),
             _QuickAction(
                 icon: Icons.notifications_active_outlined,
                 label: 'Pengingat',
-                onTap: () =>
-                    _push(context, AddReminderScreen(vehicle: vehicle))),
+                onTap: () => withVehicle((x) => AddReminderScreen(vehicle: x))),
             _QuickAction(
                 icon: Icons.backup_outlined,
                 label: 'Backup',
@@ -233,7 +233,7 @@ class _Body extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
         UpcomingReminderCard(
-          vehicle: vehicle,
+          vehicle: v,
           reminders: reminders,
           onTap: openReminders,
         ),
@@ -260,11 +260,14 @@ class _Body extends ConsumerWidget {
 }
 
 class _HeroCard extends StatelessWidget {
-  final Vehicle vehicle;
-  const _HeroCard({required this.vehicle});
+  final Vehicle? vehicle;
+  final VoidCallback onAdd;
+  const _HeroCard({required this.vehicle, required this.onAdd});
 
   @override
   Widget build(BuildContext context) {
+    final vehicle = this.vehicle;
+    if (vehicle == null) return _emptyHero();
     final sub = [vehicle.brandModel, vehicle.year?.toString()]
         .whereType<String>()
         .join(' · ');
@@ -322,6 +325,58 @@ class _HeroCard extends StatelessWidget {
                   Text(sub,
                       style: const TextStyle(
                           color: AppColors.textMuted, fontSize: 12)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyHero() {
+    return Container(
+      height: 190,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.border),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF2B2B2F), Color(0xFF111112)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -10,
+            bottom: -6,
+            child: Icon(Icons.directions_car_filled,
+                size: 170, color: Colors.white.withValues(alpha: 0.12)),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('KENDARAAN',
+                    style: TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 12,
+                        letterSpacing: 2)),
+                const SizedBox(height: 6),
+                const Text('Belum ada\nkendaraan',
+                    style: TextStyle(
+                        fontSize: 26, fontWeight: FontWeight.w800, height: 1.1)),
+                const Spacer(),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 18)),
+                  onPressed: onAdd,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Tambah Kendaraan'),
+                ),
               ],
             ),
           ),
@@ -422,9 +477,15 @@ class _QuickAction extends StatelessWidget {
             child: Icon(icon, color: AppColors.text),
           ),
           const SizedBox(height: 8),
-          Text(label,
-              style:
-                  const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          SizedBox(
+            width: 68,
+            child: Text(label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: AppColors.textMuted, fontSize: 12)),
+          ),
         ],
       ),
     );

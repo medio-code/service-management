@@ -7,6 +7,7 @@ import 'package:service_management/app.dart';
 import 'package:service_management/core/constants/app_constants.dart';
 import 'package:service_management/core/database/app_database.dart';
 import 'package:service_management/core/providers.dart';
+import 'package:service_management/features/garage/presentation/add_edit_vehicle_screen.dart';
 import 'package:service_management/features/reminders/presentation/add_reminder_screen.dart';
 import 'package:service_management/features/fuel/presentation/add_fuel_log_screen.dart';
 import 'package:service_management/features/maintenance/presentation/add_service_log_screen.dart';
@@ -368,7 +369,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(tester.takeException(), isNull);
-    expect(find.text('Selamat datang!'), findsOneWidget);
+    expect(find.text('Belum ada kendaraan'), findsWidgets);
   });
 
   testWidgets('splash pembukaan berikutnya: tanpa tombol, masuk otomatis', (
@@ -405,7 +406,54 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
     }
     expect(tester.takeException(), isNull);
-    expect(find.text('Selamat datang!'), findsOneWidget);
+    expect(find.text('Belum ada kendaraan'), findsWidgets);
     expect(find.textContaining('Menyiapkan'), findsNothing);
+  });
+
+  testWidgets('dashboard kosong: semua bagian tetap tampil tanpa kendaraan',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 5000);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final container = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(db),
+      notificationServiceProvider.overrideWithValue(_Quiet()),
+    ]);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const MyApp()));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(tester.takeException(), isNull);
+
+    for (final t in [
+      'Belum ada kendaraan',
+      'Tambah Kendaraan',
+      'Odometer',
+      'Efisiensi BBM · km/L',
+      'Biaya bulan ini',
+      'Pengingat aktif',
+      'Servis',
+      'BBM',
+      'Pengingat',
+      'Backup',
+      'Pengingat terdekat',
+      'Tidak ada pengingat aktif.',
+      'Pengeluaran 6 bulan',
+      'Belum ada pengeluaran',
+      'Riwayat Servis',
+      'Riwayat BBM',
+    ]) {
+      expect(find.text(t), findsWidgets, reason: t);
+    }
+
+    // Aksi cepat tanpa kendaraan -> form tambah kendaraan
+    await tester.tap(find.text('Servis').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(AddEditVehicleScreen), findsOneWidget);
   });
 }

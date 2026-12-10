@@ -6,7 +6,7 @@ import '../../../../shared/widgets/common.dart';
 import '../../../reminders/presentation/reminder_list_screen.dart';
 
 class UpcomingReminderCard extends StatelessWidget {
-  final Vehicle vehicle;
+  final Vehicle? vehicle;
   final List<Reminder> reminders;
   final VoidCallback onTap;
 
@@ -20,10 +20,13 @@ class UpcomingReminderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Terlewat > segera > aman; maksimal 3.
-    final pending = reminders.where((r) => !r.isCompleted).toList()
-      ..sort((a, b) => reminderStatus(a, vehicle)
-          .index
-          .compareTo(reminderStatus(b, vehicle).index));
+    final v = vehicle;
+    final pending = v == null
+        ? <Reminder>[]
+        : (reminders.where((r) => !r.isCompleted).toList()
+          ..sort((a, b) => reminderStatus(a, v)
+              .index
+              .compareTo(reminderStatus(b, v).index)));
     final top = pending.take(3).toList();
 
     return AppCard(
@@ -33,9 +36,13 @@ class UpcomingReminderCard extends StatelessWidget {
         children: [
           Row(
             children: const [
-              Text('Pengingat terdekat',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-              Spacer(),
+              Expanded(
+                child: Text('Pengingat terdekat',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              ),
               Icon(Icons.chevron_right, color: AppColors.textMuted),
             ],
           ),
@@ -50,14 +57,14 @@ class UpcomingReminderCard extends StatelessWidget {
                 child: Row(
                   children: [
                     Icon(Icons.circle,
-                        size: 10, color: _color(reminderStatus(r, vehicle))),
+                        size: 10, color: _color(reminderStatus(r, v!))),
                     const SizedBox(width: 10),
                     Expanded(
                         child: Text(r.title,
                             maxLines: 1, overflow: TextOverflow.ellipsis)),
-                    Text(reminderSummary(r, vehicle),
+                    Text(reminderSummary(r, v),
                         style: TextStyle(
-                            color: _color(reminderStatus(r, vehicle)),
+                            color: _color(reminderStatus(r, v)),
                             fontSize: 12)),
                   ],
                 ),
